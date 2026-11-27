@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { connection } from "next/server";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// Arayüz: IBM Plex Sans (küçük boyutta okunaklı, Türkçe karakterleri tam). Kod: JetBrains Mono.
+const uiFont = IBM_Plex_Sans({
+  variable: "--font-ui",
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const codeFont = JetBrains_Mono({
+  variable: "--font-code",
+  subsets: ["latin", "latin-ext"],
 });
 
 export const metadata: Metadata = {
@@ -17,9 +20,12 @@ export const metadata: Metadata = {
   description: "Web tabanlı 2D oyun motoru",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Güvenlik: her istek dinamik render edilir; böylece proxy.ts'in ürettiği CSP nonce'u
+  // Next.js'in tüm script etiketlerine uygulanır (statik sayfada nonce olamaz).
+  await connection();
   return (
-    <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} h-full`}>
+    <html lang="tr" className={`${uiFont.variable} ${codeFont.variable} h-full`}>
       <body className="h-full m-0 p-0">{children}</body>
     </html>
   );

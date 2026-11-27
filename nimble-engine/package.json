@@ -8,14 +8,16 @@
     "start": "next start",
     "lint": "eslint",
     "build:runtime": "node scripts/build-runtime.mjs",
-    "predev": "node scripts/build-runtime.mjs",
-    "prebuild": "node scripts/build-runtime.mjs",
-    "pack": "node scripts/pack-release.mjs"
+    "predev": "node scripts/build-runtime.mjs && node scripts/copy-monaco.mjs",
+    "prebuild": "node scripts/build-runtime.mjs && node scripts/copy-monaco.mjs",
+    "pack": "node scripts/pack-release.mjs",
+    "copy:monaco": "node scripts/copy-monaco.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
     "@xyflow/react": "^12.11.3",
-    "next": "16.3.2",
+    "lucide-react": "^1.82.0",
+    "next": "16.4.6",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "uuid": "^14.0.2",
@@ -29,7 +31,7 @@
     "@types/uuid": "^10.0.0",
     "esbuild": "^0.25.12",
     "eslint": "^9",
-    "eslint-config-next": "16.3.2",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

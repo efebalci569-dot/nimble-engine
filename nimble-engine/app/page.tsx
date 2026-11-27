@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { statSync } from 'node:fs';
+import { statSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Schibsted_Grotesk } from 'next/font/google';
 import PixelHeadline from '@/components/site/PixelHeadline';
@@ -27,6 +27,17 @@ function fileSize(rel: string): string {
   }
 }
 
+/** scripts/pack-release.mjs'in ürettiği SHA256SUMS.txt'den dosyanın özetini okur */
+function sha256Of(name: string): string | null {
+  try {
+    const line = readFileSync(join(process.cwd(), 'public', 'downloads', 'SHA256SUMS.txt'), 'utf8')
+      .split(/\r?\n/).find(l => l.trim().endsWith(`  ${name}`));
+    return line ? line.split(/\s+/)[0] : null;
+  } catch {
+    return null;
+  }
+}
+
 const FEATURES: { icon: 'hero' | 'coin' | 'slime' | 'tiles' | 'torch' | 'gem' | 'bat' | 'flag'; frame?: number; title: string; text: string }[] = [
   { icon: 'tiles', frame: 2, title: 'Keskin pikseller', text: 'Oyun 320×180 gibi sanal bir çözünürlükte çizilir ve tam sayı katlarıyla büyütülür. Bulanıklaşma yok, titreyen piksel yok. Dahili 5×7 bitmap yazı tipi Türkçe karakterleri de çizer.' },
   { icon: 'hero', title: 'Karakter oluşturucu', text: 'Saç, kıyafet, aksesuar ve renkleri seç; koşan, zıplayan, animasyonlu bir karakter saniyeler içinde projene eklensin. İstersen sonra piksel piksel düzenle.' },
@@ -43,6 +54,7 @@ const FEATURES: { icon: 'hero' | 'coin' | 'slime' | 'tiles' | 'torch' | 'gem' | 
 export default function SitePage() {
   const zipSize = fileSize(`downloads/nimble-engine-${VERSION}.zip`);
   const runtimeSize = fileSize('runtime/nimble-runtime.js');
+  const zipSha = sha256Of(`nimble-engine-${VERSION}.zip`);
 
   return (
     <div className={`site ${sans.className}`}>
@@ -154,6 +166,11 @@ export default function SitePage() {
                   <td>
                     <h3>Nimble Engine {VERSION}</h3>
                     <p className="text-[15px] text-[var(--ink-soft)]">Editör ve motorun kaynak kodu, iki oynanabilir şablon</p>
+                    {zipSha && (
+                      <p className="text-[13px] text-[var(--ink-soft)] mt-2">
+                        SHA-256: <code className="break-all text-[12px]">{zipSha}</code>
+                      </p>
+                    )}
                   </td>
                   <td className="size">ZIP, {zipSize}</td>
                   <td className="action"><a className="btn-coin" href={`/downloads/nimble-engine-${VERSION}.zip`} download>İndir</a></td>
@@ -181,6 +198,10 @@ export default function SitePage() {
           <div>
             <h2>Kurulum</h2>
             <p className="lede mb-8">Node.js 20 veya üstü gerekir.</p>
+            <p className="text-[15px] text-[var(--ink-soft)] mb-6">
+              İndirdiğin dosyanın değiştirilmediğini doğrulamak için PowerShell&apos;de <code>Get-FileHash</code> ile çıkan değeri
+              tablodaki SHA-256 ile karşılaştır. Tüm özetler <a href="/downloads/SHA256SUMS.txt" download>SHA256SUMS.txt</a> dosyasında.
+            </p>
             <ol className="steps">
               <li><div><p className="mb-2">Zip dosyasını bir klasöre çıkar ve klasörde terminal aç.</p></div></li>
               <li><div><p className="mb-2">Bağımlılıkları yükle.</p><CopyCommand command="npm install" /></div></li>

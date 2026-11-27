@@ -9,6 +9,7 @@ import {
   createPixelSprite, parseSpriteContent, rasterizePixelSprite, imageDataToPixelSprite,
   type PixelSpriteData,
 } from '@/lib/engine/assets';
+import { checkFileSize, LIMITS } from '@/lib/security/project-validate';
 
 type Tool = 'pen' | 'eraser' | 'fill' | 'picker' | 'line' | 'rect';
 const TOOLS: { id: Tool; icon: string; label: string; key: string }[] = [
@@ -275,9 +276,12 @@ export default function PixelEditor() {
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;
+      const tooBig = checkFileSize(file, 'image');
+      if (tooBig) { alert(tooBig); return; }
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
+        if (img.width > LIMITS.imageSide || img.height > LIMITS.imageSide) { alert(`Görsel en fazla ${LIMITS.imageSide}×${LIMITS.imageSide} olabilir`); URL.revokeObjectURL(url); return; }
         const c = document.createElement('canvas');
         c.width = img.width; c.height = img.height;
         const cx = c.getContext('2d')!;

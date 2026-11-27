@@ -58,7 +58,10 @@ export function parseSpriteContent(content: string | undefined | null): ParsedSp
     } catch { /* geçersiz */ }
     return null;
   }
-  if (c.startsWith('data:') || c.startsWith('http') || c.startsWith('/')) return { kind: 'image', src: c };
+  // Güvenlik: yalnızca gömülü raster görseller (data:image/png|jpeg|gif|webp) ve aynı sitedeki yollar.
+  // Harici URL'ler (takip pikseli, CSP ihlali) ve diğer şemalar reddedilir.
+  if (/^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(c)) return { kind: 'image', src: c };
+  if (/^\/(?!\/)[\w\-./%]+\.(png|jpe?g|gif|webp)$/i.test(c)) return { kind: 'image', src: c };
   return null;
 }
 

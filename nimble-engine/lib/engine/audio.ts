@@ -171,6 +171,8 @@ export class AudioSystem {
 
   /** Data URL veya URL'den ses çalar (ilk çağrıda yükler) */
   playUrl(key: string, url: string, opts: { volume?: number; loop?: boolean; music?: boolean; pitch?: number } = {}) {
+    // Güvenlik: yalnızca projeye gömülü ses verisi veya aynı site yolu çalınır
+    if (!/^data:audio\/[\w.+-]+;base64,/i.test(url) && !/^\/(?!\/)/.test(url)) return;
     const ctx = this.ensure();
     if (!ctx || !this.master) return;
     const cached = this.buffers.get(key);

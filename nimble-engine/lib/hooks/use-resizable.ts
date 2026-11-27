@@ -7,9 +7,10 @@ interface ResizableOptions {
   min?: number;
   max?: number;
   direction: 'horizontal' | 'vertical';
+  invert?: boolean;
 }
 
-export function useResizable({ initial, min = 80, max = 800, direction }: ResizableOptions) {
+export function useResizable({ initial, min = 80, max = 800, direction, invert = false }: ResizableOptions) {
   const [size, setSize] = useState(initial);
   const dragRef = useRef({ active: false, startPos: 0, startSize: 0 });
 
@@ -32,7 +33,8 @@ export function useResizable({ initial, min = 80, max = 800, direction }: Resiza
       const delta = direction === 'horizontal'
         ? e.clientX - dragRef.current.startPos
         : e.clientY - dragRef.current.startPos;
-      const newSize = Math.min(max, Math.max(min, dragRef.current.startSize + delta));
+      // Sağdaki/alttaki paneller tutamak kendilerinden önce geldiği için ters büyür
+      const newSize = Math.min(max, Math.max(min, dragRef.current.startSize + (invert ? -delta : delta)));
       setSize(newSize);
     };
 
@@ -51,7 +53,7 @@ export function useResizable({ initial, min = 80, max = 800, direction }: Resiza
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
     };
-  }, [min, max, direction]);
+  }, [min, max, direction, invert]);
 
   return { size, onMouseDown, setSize };
 }

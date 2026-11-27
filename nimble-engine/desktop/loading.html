@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Nimble Engine</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1a1a22; color: #e8e8f0; font: 15px "Segoe UI", system-ui, sans-serif; }
+  body { display: grid; place-content: center; justify-items: center; gap: 18px; }
+  .coin { width: 40px; height: 40px; background: #f2b134; box-shadow: inset -6px -6px 0 #c8741e, 0 0 0 4px #241f45; animation: hop .6s steps(3) infinite alternate; }
+  @keyframes hop { to { transform: translateY(-14px); } }
+  b { letter-spacing: .02em; }
+  span { color: #9a9cb8; font-size: 13px; }
+</style>
+</head>
+<body>
+  <div class="coin"></div>
+  <b>Nimble Engine</b>
+  <span>Başlatılıyor…</span>
+</body>
+</html>

@@ -5,6 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useEditorStore } from '@/lib/store/editor-store';
 import { TEMPLATES } from '@/lib/engine/templates';
 import Link from 'next/link';
+import {
+  Plus, FolderOpen, GraduationCap, Globe, LogOut, History, ArrowRight, Sparkles, Workflow, Upload, Code2, Layers, X, type LucideIcon,
+} from 'lucide-react';
+import SpriteIcon from '@/components/site/SpriteIcon';
+import { Button } from '@/components/ui/kit';
+import { EDITOR_HANDOFF_KEY } from '@/lib/editor-handoff';
 
 export default function Home() {
   const router = useRouter();
@@ -22,218 +28,208 @@ export default function Home() {
   const [initialProject] = useState(project);
   useEffect(() => {
     if (project && project !== initialProject) {
-      router.push('/editor');
+      // Editör, oyun scriptleri için kendi güvenlik politikasıyla (CSP) yüklenmeli. Sayfa içi
+      // geçişte belge değişmediği için bu sayfanın sıkı CSP'si kalır ve scriptler çalışmaz;
+      // bu yüzden proje oturum belleğiyle taşınıp editöre tam sayfa geçiş yapılır.
+      try {
+        sessionStorage.setItem(EDITOR_HANDOFF_KEY, JSON.stringify(project));
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- bilerek tam sayfa yükleme (CSP)
+        window.location.assign('/editor');
+      } catch {
+        router.push('/editor');
+      }
     }
   }, [project, router, initialProject]);
 
-  return (
-    <div className="h-screen w-screen flex flex-col items-center justify-center bg-background relative overflow-hidden">
-      <div className="absolute inset-0 opacity-[0.03]" style={{
-        backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.15) 1px, transparent 0)',
-        backgroundSize: '32px 32px',
-      }} />
+  const openFile = () => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = '.nimble,.json';
+    input.onchange = async () => { const f = input.files?.[0]; if (f) importProjectJson(await f.text()); };
+    input.click();
+  };
+  const quit = () => { window.close(); setTimeout(() => window.history.back(), 150); };
 
-      <div className="relative z-10 flex flex-col items-center gap-12">
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex items-center gap-3">
-            <span className="text-5xl text-accent">◆</span>
-            <div className="text-5xl font-bold tracking-tight text-foreground">
-              Nimble Engine
-            </div>
-          </div>
-          <div className="text-sm text-text-secondary tracking-widest uppercase">
-            2D Oyun Motoru
+  const navItems: { label: string; icon: LucideIcon; action: () => void; primary?: boolean }[] = [
+    { label: 'Yeni proje', icon: Plus, action: () => setShowNewProjectModal(true), primary: true },
+    { label: 'Dosyadan aç', icon: FolderOpen, action: openFile },
+    { label: 'Öğretici proje', icon: GraduationCap, action: () => createProject('Öğretici Proje', 'code') },
+  ];
+
+  return (
+    <div className="h-screen w-screen flex bg-background p-[5px] gap-[5px] overflow-hidden">
+      {/* Sol menü */}
+      <aside className="w-64 flex-shrink-0 bg-panel rounded-[var(--radius-panel)] flex flex-col p-3">
+        <div className="flex items-center gap-2.5 px-2 pt-2 pb-6">
+          <SpriteIcon name="coin" size={26} />
+          <div>
+            <div className="text-[15px] font-semibold text-text-primary leading-tight">Nimble Engine</div>
+            <div className="text-[12px] text-text-muted">2D piksel oyun motoru</div>
           </div>
         </div>
-
-        <div className="flex flex-col gap-3 w-64">
-          <button
-            onClick={() => setShowNewProjectModal(true)}
-            className="h-11 rounded-md bg-accent text-white text-sm font-medium
-                       hover:bg-accent-hover transition-colors cursor-pointer"
-          >
-            Yeni Proje
+        <nav className="flex flex-col gap-1">
+          {navItems.map(n => {
+            const Icon = n.icon;
+            return (
+              <button type="button" key={n.label} onClick={n.action}
+                className={`h-9 px-3 rounded-md flex items-center gap-2.5 text-[13px] cursor-pointer transition-colors ${n.primary ? 'bg-accent text-white hover:bg-accent-hover font-medium' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}>
+                <Icon size={15} /> {n.label}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="mt-auto flex flex-col gap-1">
+          <Link href="/" className="h-9 px-3 rounded-md flex items-center gap-2.5 text-[13px] text-text-muted hover:bg-surface-hover hover:text-text-primary no-underline">
+            <Globe size={15} /> Web sitesi
+          </Link>
+          <button type="button" onClick={quit} className="h-9 px-3 rounded-md flex items-center gap-2.5 text-[13px] text-text-muted hover:bg-surface-hover hover:text-text-primary cursor-pointer">
+            <LogOut size={15} /> Çıkış
           </button>
+          <div className="px-3 pt-3 text-[11px] text-text-muted">Sürüm 0.3.0</div>
+        </div>
+      </aside>
+
+      {/* İçerik */}
+      <main className="flex-1 min-w-0 bg-panel rounded-[var(--radius-panel)] overflow-y-auto">
+        <div className="max-w-[1040px] mx-auto px-10 py-10 flex flex-col gap-10">
+          <header>
+            <h1 className="text-[26px] font-semibold tracking-tight text-text-primary m-0">Ne yapmak istiyorsun?</h1>
+            <p className="text-[14px] text-text-secondary mt-1.5 mb-0">Kaldığın yerden devam et ya da hazır bir oyunla başla. Her şablon oynanabilir; değiştirerek öğrenirsin.</p>
+          </header>
+
           {mounted && hasSavedProject && (
-            <button
-              onClick={() => { loadProject(); }}
-              className="h-11 rounded-md bg-surface border border-border text-text-primary text-sm font-medium
-                         hover:bg-surface-hover hover:border-border-light transition-colors cursor-pointer"
-            >
-              Son Projeyi Aç
+            <button type="button" onClick={() => { loadProject(); }}
+              className="group text-left flex items-center gap-4 p-4 rounded-xl bg-surface hover:bg-surface-hover border border-border-light/50 cursor-pointer transition-colors">
+              <span className="w-12 h-12 rounded-lg bg-gold/15 flex items-center justify-center flex-shrink-0"><History size={20} className="text-gold" /></span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[14px] font-semibold text-text-primary">Son projeye devam et</span>
+                <span className="block text-[12px] text-text-muted">En son kaydettiğin proje bu bilgisayarda saklanıyor</span>
+              </span>
+              <ArrowRight size={18} className="text-text-muted group-hover:text-text-primary transition-colors" />
             </button>
           )}
-          <button
-            onClick={() => {
-              const input = document.createElement('input');
-              input.type = 'file'; input.accept = '.nimble,.json';
-              input.onchange = async () => { const f = input.files?.[0]; if (f) importProjectJson(await f.text()); };
-              input.click();
-            }}
-            className="h-11 rounded-md bg-surface border border-border text-text-secondary text-sm font-medium
-                       hover:bg-surface-hover hover:border-border-light hover:text-text-primary transition-colors cursor-pointer"
-          >
-            .nimble Dosyası Aç
-          </button>
-          <button
-            onClick={() => { createProject('Öğretici Proje', 'code'); }}
-            className="h-11 rounded-md bg-surface border border-border text-text-secondary text-sm font-medium
-                       hover:bg-surface-hover hover:border-border-light hover:text-text-primary transition-colors cursor-pointer"
-          >
-            Öğretici
-          </button>
-          <button
-            onClick={() => { window.history.back(); }}
-            className="h-11 rounded-md bg-surface border border-border text-text-muted text-sm font-medium
-                       hover:bg-surface-hover hover:border-border-light hover:text-text-secondary transition-colors cursor-pointer"
-          >
-            Çıkış
-          </button>
+
+          <section>
+            <h2 className="text-[14px] font-semibold text-text-primary mb-3 mt-0">Şablonla başla</h2>
+            <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+              {TEMPLATES.map(t => (
+                <button type="button" key={t.id} onClick={() => createProjectFromTemplate(t.id)}
+                  className="group text-left rounded-xl bg-surface border border-border-light/50 hover:border-accent overflow-hidden cursor-pointer transition-colors">
+                  <TemplatePreview id={t.id} />
+                  <div className="p-3.5">
+                    <div className="text-[14px] font-semibold text-text-primary">{t.name}</div>
+                    <div className="text-[12px] text-text-muted mt-1 leading-snug">{t.desc}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
+            {[
+              { icon: Sparkles, title: 'Stüdyo', text: 'Karakter, harita, piksel çizim, animasyon, ses ve müzik tek yerde.' },
+              { icon: Workflow, title: 'Blueprint', text: 'Kod yazmadan düğümleri bağlayarak oyun mantığı kur.' },
+              { icon: Upload, title: 'Yayınla', text: 'Oyununu internetsiz çalışan tek bir HTML dosyası olarak paylaş.' },
+            ].map(f => {
+              const Icon = f.icon;
+              return (
+                <div key={f.title} className="flex gap-3 p-3">
+                  <Icon size={17} className="text-text-muted flex-shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-[13px] font-medium text-text-primary">{f.title}</div>
+                    <div className="text-[12px] text-text-muted mt-0.5">{f.text}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
         </div>
+      </main>
 
-        {/* Nimble 0.2: oynanabilir şablonlar */}
-        <div className="flex flex-col items-center gap-3">
-          <div className="text-[11px] text-text-muted uppercase tracking-widest">Şablonla başla</div>
-          <div className="flex gap-3">
-            {TEMPLATES.map(t => (
-              <button key={t.id} onClick={() => createProjectFromTemplate(t.id)}
-                className="w-52 text-left p-4 rounded-md bg-surface border border-border hover:border-accent hover:bg-surface-hover transition-colors cursor-pointer">
-                <div className="text-sm text-text-primary font-medium">{t.name}</div>
-                <div className="text-[11px] text-text-muted mt-1 leading-snug">{t.desc}</div>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="absolute bottom-6 text-xs text-text-muted">
-        v0.3.0 — Nimble Engine · <Link href="/" className="hover:text-text-secondary">Web sitesi</Link>
-      </div>
-
-      {showNewProjectModal && (
-        <NewProjectModal onClose={() => setShowNewProjectModal(false)} />
-      )}
+      {showNewProjectModal && <NewProjectModal onClose={() => setShowNewProjectModal(false)} />}
     </div>
   );
 }
+
+/** Şablon kartındaki küçük sahne: şablonun kendi sprite'larıyla */
+function TemplatePreview({ id }: { id: string }) {
+  if (id === 'platformer') {
+    return (
+      <div className="relative h-36 overflow-hidden" style={{ background: 'linear-gradient(#2a2452, #3b3270)' }}>
+        <div className="absolute left-0 right-0 bottom-0 h-7" style={{ background: 'linear-gradient(#3c8a3f 0 5px, #7a3b12 5px)' }} />
+        <div className="absolute left-10 bottom-7"><SpriteIcon name="hero" size={40} /></div>
+        <div className="absolute left-28 bottom-16 flex gap-2"><SpriteIcon name="coin" size={18} /><SpriteIcon name="coin" size={18} /><SpriteIcon name="coin" size={18} /></div>
+        <div className="absolute right-16 bottom-7"><SpriteIcon name="slime" size={34} /></div>
+        <div className="absolute right-4 bottom-7"><SpriteIcon name="flag" size={36} /></div>
+      </div>
+    );
+  }
+  if (id === 'dungeon') {
+    return (
+      <div className="relative h-36 overflow-hidden" style={{ background: 'radial-gradient(circle at 50% 60%, #3a2f2a 0%, #15121c 65%)' }}>
+        <div className="absolute left-6 top-6"><SpriteIcon name="torch" size={30} /></div>
+        <div className="absolute right-8 top-6"><SpriteIcon name="torch" size={30} /></div>
+        <div className="absolute left-1/2 -translate-x-1/2 bottom-6"><SpriteIcon name="hero" size={40} /></div>
+        <div className="absolute right-20 top-12"><SpriteIcon name="bat" size={32} /></div>
+        <div className="absolute left-20 bottom-10"><SpriteIcon name="gem" size={20} /></div>
+      </div>
+    );
+  }
+  return (
+    <div className="relative h-36 overflow-hidden flex items-center justify-center" style={{ background: '#15141d', backgroundImage: 'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)', backgroundSize: '16px 16px' }}>
+      <span className="w-10 h-10 rounded-lg border-2 border-dashed border-text-muted/50 flex items-center justify-center"><Plus size={18} className="text-text-muted" /></span>
+    </div>
+  );
+}
+
+type Mode = 'code' | 'block' | 'hybrid';
 
 function NewProjectModal({ onClose }: { onClose: () => void }) {
   const { createProject } = useEditorStore();
+  const [name, setName] = useState('Yeni Proje');
+  const [mode, setMode] = useState<Mode>('code');
+  const modes: { id: Mode; icon: LucideIcon; title: string; desc: string }[] = [
+    { id: 'code', icon: Code2, title: 'Kod', desc: 'JavaScript ile yaz' },
+    { id: 'block', icon: Workflow, title: 'Blueprint', desc: 'Düğümleri bağla' },
+    { id: 'hybrid', icon: Layers, title: 'İkisi birden', desc: 'Kod ve Blueprint' },
+  ];
+  const create = () => createProject(name.trim() || 'Yeni Proje', mode);
 
   return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
-      <div
-        className="w-[420px] bg-panel rounded-lg border border-border shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <h2 className="text-sm font-semibold text-text-primary">Yeni Proje Oluştur</h2>
-          <button
-            onClick={onClose}
-            className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-text-primary hover:bg-surface-hover cursor-pointer"
-          >
-            ✕
-          </button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose} role="dialog" aria-label="Yeni proje">
+      <div className="w-[460px] bg-panel-header rounded-xl border border-border-light/60 shadow-[0_24px_60px_rgba(0,0,0,0.6)]" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 h-14 border-b border-border">
+          <h2 className="text-[14px] font-semibold text-text-primary m-0">Yeni proje</h2>
+          <button type="button" onClick={onClose} aria-label="Kapat" className="w-7 h-7 flex items-center justify-center rounded-md text-text-muted hover:text-text-primary hover:bg-surface-hover cursor-pointer"><X size={15} /></button>
         </div>
-
-        <div className="p-5 flex flex-col gap-4">
+        <div className="p-5 flex flex-col gap-5">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] text-text-secondary">Proje adı</span>
+            <input type="text" value={name} onChange={e => setName(e.target.value)} autoFocus onKeyDown={e => { if (e.key === 'Enter') create(); }}
+              className="h-9 px-3 bg-input border border-border rounded-md text-[13px] text-text-primary outline-none focus:border-accent" />
+          </label>
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs text-text-secondary">Proje Adı</label>
-            <input
-              id="project-name"
-              type="text"
-              defaultValue="Yeni Proje"
-              autoFocus
-              className="h-9 px-3 bg-input border border-border rounded text-sm text-text-primary outline-none
-                         focus:border-accent transition-colors"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const input = document.getElementById('project-name') as HTMLInputElement;
-                  const name = input?.value || 'Yeni Proje';
-                  const modeBtn = document.querySelector('[data-mode="code"].border-accent') || document.querySelector('[data-mode="block"].border-accent');
-                  const mode = (modeBtn?.getAttribute('data-mode') as 'code' | 'block') || 'code';
-                  createProject(name, mode);
-                }
-              }}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs text-text-secondary">Oluşturma Yöntemi</label>
-            <div className="flex gap-3">
-              <ModeButton
-                mode="code"
-                icon="{ }"
-                title="Kod Tabanlı"
-                desc="JavaScript ile yazın"
-                defaultSelected
-              />
-              <ModeButton
-                mode="block"
-                icon="⊡"
-                title="Blok Tabanlı"
-                desc="Blueprint ile bağlayın"
-              />
-              <ModeButton
-                mode="hybrid"
-                icon="⚡"
-                title="Hibrit (Kod + Blok)"
-                desc="Hem kod hem blueprint kullanın"
-              />
+            <span className="text-[12px] text-text-secondary">Oyun mantığını nasıl kuracaksın?</span>
+            <div className="grid grid-cols-3 gap-2" role="radiogroup">
+              {modes.map(m => {
+                const Icon = m.icon;
+                const on = mode === m.id;
+                return (
+                  <button type="button" key={m.id} role="radio" aria-checked={on} onClick={() => setMode(m.id)}
+                    className={`p-3 rounded-lg border text-left cursor-pointer transition-colors ${on ? 'border-accent bg-accent/10' : 'border-border bg-surface hover:bg-surface-hover'}`}>
+                    <Icon size={18} className={on ? 'text-accent-hover' : 'text-text-muted'} />
+                    <div className="text-[13px] font-medium text-text-primary mt-2">{m.title}</div>
+                    <div className="text-[11px] text-text-muted mt-0.5">{m.desc}</div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
-
         <div className="flex justify-end gap-2 px-5 py-4 border-t border-border">
-          <button
-            onClick={onClose}
-            className="h-8 px-4 rounded text-xs text-text-secondary hover:bg-surface-hover cursor-pointer"
-          >
-            İptal
-          </button>
-          <button
-            onClick={() => {
-              const input = document.getElementById('project-name') as HTMLInputElement;
-              const name = input?.value || 'Yeni Proje';
-              const modeBtn = document.querySelector('[data-mode="code"].border-accent') || document.querySelector('[data-mode="block"].border-accent') || document.querySelector('[data-mode="hybrid"].border-accent');
-              const mode = (modeBtn?.getAttribute('data-mode') as 'code' | 'block' | 'hybrid') || 'code';
-              createProject(name, mode);
-            }}
-            className="h-8 px-4 rounded bg-accent text-white text-xs font-medium hover:bg-accent-hover cursor-pointer"
-          >
-            Oluştur
-          </button>
+          <Button variant="ghost" onClick={onClose}>Vazgeç</Button>
+          <Button variant="primary" onClick={create}>Projeyi oluştur</Button>
         </div>
       </div>
     </div>
-  );
-}
-
-function ModeButton({ mode, icon, title, desc, defaultSelected }: {
-  mode: string; icon: string; title: string; desc: string; defaultSelected?: boolean;
-}) {
-  const [selected, setSelected] = useState(defaultSelected || false);
-
-  return (
-    <button
-      data-mode={mode}
-      className={`flex-1 p-4 rounded-lg border-2 cursor-pointer transition-all ${
-        selected
-          ? 'border-accent bg-surface'
-          : 'border-border bg-surface-alt hover:bg-surface'
-      }`}
-      onClick={(e) => {
-        document.querySelectorAll('[data-mode]').forEach(el => {
-          el.className = el.className.replace('border-accent', 'border-border').replace('bg-surface ', 'bg-surface-alt ');
-        });
-        const target = e.currentTarget as HTMLElement;
-        target.className = target.className.replace('border-border', 'border-accent').replace('bg-surface-alt', 'bg-surface');
-        setSelected(true);
-      }}
-    >
-      <div className="text-2xl mb-2">{icon}</div>
-      <div className="text-xs font-medium text-text-primary">{title}</div>
-      <div className="text-[10px] text-text-muted mt-1">{desc}</div>
-    </button>
   );
 }

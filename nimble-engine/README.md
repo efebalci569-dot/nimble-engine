@@ -18,10 +18,31 @@ npm run dev
 
 | Komut | Ne yapar |
 |---|---|
-| `npm run dev` | Runtime'ı paketler ve geliştirme sunucusunu başlatır |
+| `npm run dev` | Runtime'ı paketler, Monaco'yu `public/monaco`'ya kopyalar ve geliştirme sunucusunu başlatır |
 | `npm run build` | Runtime + production build |
 | `npm run build:runtime` | `lib/engine/runtime-player.ts` → `public/runtime/nimble-runtime.js` |
 | `npm run pack` | Kaynak kodunu `public/downloads/nimble-engine-<sürüm>.zip` olarak paketler (sitedeki indirme) |
+
+## Masaüstü uygulaması (Windows .exe)
+
+Editör ve Stüdyo'nun tamamı Electron ile tek bir Windows uygulaması olarak paketlenir. Uygulama,
+derlenmiş Next.js sunucusunu yalnızca `127.0.0.1:47321` üzerinde başlatır ve editörü kendi
+penceresinde açar; projeler uygulamanın kendi depolamasında kalır.
+
+```powershell
+cd desktop
+npm install
+npm run dist
+```
+
+Çıktılar `desktop/release/` klasöründe: `NimbleEngine-<sürüm>-portable.exe` (kurulumsuz, çift tıkla
+çalışır) ve `NimbleEngine-<sürüm>-kurulum.exe` (masaüstü kısayollu kurulum). `npm run dist`,
+ana projede `next build` (output: standalone) çalıştırır, sunucuyu `desktop/server`'a kopyalar ve
+electron-builder ile paketler. Paketlemeden denemek için: `node prepare.mjs` sonra `npm start`.
+
+## Güvenlik
+
+Katı CSP (istek başına nonce), izole oyun kum havuzu, içe aktarma doğrulaması, güvenlik başlıkları ve SHA-256 doğrulamalı sürümler. Ayrıntılar, bilinen sınırlar ve yayına alma kontrol listesi: [SECURITY.md](SECURITY.md).
 
 ## Nimble Stüdyo (0.3)
 
@@ -62,47 +83,3 @@ lib/engine/runtime-player.ts  Editörsüz oynatıcı (dışa aktarılan oyunlar)
 components/editor/*           Editör arayüzü (Piksel Editörü, Ses Lab dahil)
 components/site/*, app/page.tsx  İndirme sitesi
 ```
-
----
-
-<details>
-<summary>Orijinal create-next-app README</summary>
-
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
-
-## Getting Started
-
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-
-</details>

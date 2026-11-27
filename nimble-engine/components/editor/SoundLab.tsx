@@ -6,17 +6,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEditorStore } from '@/lib/store/editor-store';
 import { SFX_PRESETS, SFX_PRESET_LABELS, mutateSfx, renderSfxToWav, sharedAudio, type SfxParams, type Waveform } from '@/lib/engine/audio';
+import { Play, Shuffle, Save, Download, Upload, AudioLines, Music, Square, Zap } from 'lucide-react';
+import { Button } from '@/components/ui/kit';
 
 const WAVES: Waveform[] = ['square', 'triangle', 'sawtooth', 'sine', 'noise'];
+const WAVE_LABELS: Record<Waveform, string> = { square: 'Kare', triangle: 'Üçgen', sawtooth: 'Testere', sine: 'Sinüs', noise: 'Gürültü' };
 const SLIDERS: { key: keyof SfxParams; label: string; min: number; max: number; step: number }[] = [
-  { key: 'freq', label: 'Başlangıç Hz', min: 40, max: 2400, step: 1 },
-  { key: 'freqEnd', label: 'Bitiş Hz', min: 20, max: 2400, step: 1 },
-  { key: 'duration', label: 'Süre', min: 0.02, max: 1.5, step: 0.01 },
+  { key: 'freq', label: 'Başlangıç perdesi (Hz)', min: 40, max: 2400, step: 1 },
+  { key: 'freqEnd', label: 'Bitiş perdesi (Hz)', min: 20, max: 2400, step: 1 },
+  { key: 'duration', label: 'Süre (sn)', min: 0.02, max: 1.5, step: 0.01 },
   { key: 'attack', label: 'Atak', min: 0.001, max: 0.3, step: 0.001 },
-  { key: 'sustain', label: 'Sustain', min: 0, max: 1, step: 0.01 },
-  { key: 'volume', label: 'Ses', min: 0, max: 1, step: 0.01 },
-  { key: 'vibratoDepth', label: 'Vibrato derinlik', min: 0, max: 120, step: 1 },
-  { key: 'vibratoRate', label: 'Vibrato hız', min: 0, max: 40, step: 0.5 },
+  { key: 'sustain', label: 'Sürdürme', min: 0, max: 1, step: 0.01 },
+  { key: 'volume', label: 'Ses düzeyi', min: 0, max: 1, step: 0.01 },
+  { key: 'vibratoDepth', label: 'Titreşim derinliği', min: 0, max: 120, step: 1 },
+  { key: 'vibratoRate', label: 'Titreşim hızı', min: 0, max: 40, step: 0.5 },
   { key: 'arpeggio', label: 'Arpej', min: 0.5, max: 2.5, step: 0.005 },
 ];
 
@@ -43,9 +46,9 @@ export default function SoundLab() {
       const d = buf.getChannelData(0);
       const g = cv.getContext('2d')!;
       const w = cv.width = cv.clientWidth * 2, h = cv.height = cv.clientHeight * 2;
-      g.fillStyle = '#16161d'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#13121a'; g.fillRect(0, 0, w, h);
       g.strokeStyle = 'rgba(255,255,255,0.06)'; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
-      g.fillStyle = '#4fa3ff';
+      g.fillStyle = '#f2b134';
       const step = d.length / w;
       for (let x = 0; x < w; x++) {
         let mn = 1, mx = -1;
@@ -92,6 +95,7 @@ export default function SoundLab() {
       const file = input.files?.[0];
       if (!file) return;
       if (file.size > 6 * 1024 * 1024) { alert('Ses dosyası 6 MB’tan küçük olmalı (proje tarayıcıda saklanır).'); return; }
+      if (!/^audio\/[\w.+-]+$/.test(file.type)) { alert('Bu bir ses dosyası değil'); return; }
       const reader = new FileReader();
       reader.onload = () => {
         const folder = findOrCreateFolder('Sesler');
@@ -104,65 +108,65 @@ export default function SoundLab() {
 
   return (
     <div className="h-full flex min-h-0">
-      <div className="w-44 flex-shrink-0 border-r border-border p-2 flex flex-col gap-1 overflow-y-auto">
-        <span className="text-[10px] text-text-muted uppercase tracking-wide mb-1">Ön ayarlar — tıkla, çal</span>
+      <div className="w-48 flex-shrink-0 border-r border-border p-2 flex flex-col gap-0.5 overflow-y-auto">
+        <span className="text-[11px] text-text-muted px-2 pb-1">Hazır efektler</span>
         {Object.keys(SFX_PRESETS).map(k => (
-          <button key={k} onClick={() => fromPreset(k)}
-            className="h-6 px-2 rounded text-left text-[11px] text-text-secondary hover:bg-surface-hover hover:text-text-primary cursor-pointer flex items-center justify-between">
-            {SFX_PRESET_LABELS[k] ?? k}<span className="text-[9px] text-text-muted font-mono">{k}</span>
+          <button type="button" key={k} onClick={() => fromPreset(k)}
+            className="h-7 px-2 rounded-md text-left text-[12px] text-text-secondary hover:bg-surface-hover hover:text-text-primary cursor-pointer flex items-center gap-2">
+            <Zap size={12} className="text-gold flex-shrink-0" />
+            <span className="truncate">{SFX_PRESET_LABELS[k] ?? k}</span>
           </button>
         ))}
       </div>
 
-      <div className="flex-1 min-w-0 p-3 flex flex-col gap-2 overflow-y-auto">
-        <div className="flex items-center gap-2">
-          <button onClick={() => play()} className="h-7 px-3 rounded bg-success/20 text-success text-[11px] font-medium cursor-pointer hover:bg-success/30">▶ Çal</button>
-          <button onClick={() => { const p = mutateSfx(params, 0.15); setParams(p); play(p); }} className="h-7 px-3 rounded bg-surface border border-border text-[11px] text-text-secondary cursor-pointer hover:bg-surface-hover">⟳ Varyasyon</button>
-          <div className="flex rounded border border-border overflow-hidden">
+      <div className="flex-1 min-w-0 p-3 flex flex-col gap-3 overflow-y-auto">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="play" icon={Play} onClick={() => play()}>Çal</Button>
+          <Button variant="secondary" icon={Shuffle} onClick={() => { const p = mutateSfx(params, 0.15); setParams(p); play(p); }}>Varyasyon</Button>
+          <div className="flex rounded-md border border-border overflow-hidden ml-1" role="radiogroup" aria-label="Dalga biçimi">
             {WAVES.map(w => (
-              <button key={w} onClick={() => setParams({ ...params, wave: w })}
-                className={`h-7 px-2 text-[10px] cursor-pointer ${params.wave === w ? 'bg-accent text-white' : 'bg-surface text-text-muted hover:text-text-primary'}`}>{w}</button>
+              <button type="button" key={w} role="radio" aria-checked={params.wave === w} onClick={() => setParams({ ...params, wave: w })}
+                className={`h-8 px-2.5 text-[12px] cursor-pointer ${params.wave === w ? 'bg-accent text-white' : 'bg-surface text-text-secondary hover:text-text-primary'}`}>{WAVE_LABELS[w]}</button>
             ))}
           </div>
         </div>
-        <canvas ref={canvasRef} className="w-full h-16 rounded border border-border" />
-        <div className="grid grid-cols-3 gap-x-4 gap-y-1.5">
+        <canvas ref={canvasRef} className="w-full h-20 rounded-lg border border-border" aria-label="Dalga önizlemesi" />
+        <div className="grid gap-x-5 gap-y-2.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
           {SLIDERS.map(s => (
-            <label key={s.key} className="flex flex-col gap-0.5">
-              <span className="flex justify-between text-[10px] text-text-muted"><span>{s.label}</span><span className="font-mono text-text-secondary">{Number(params[s.key]).toFixed(s.step < 0.01 ? 3 : s.step < 1 ? 2 : 0)}</span></span>
+            <label key={s.key} className="flex flex-col gap-1">
+              <span className="flex justify-between text-[12px] text-text-secondary"><span>{s.label}</span><span className="tabular-nums text-text-muted">{Number(params[s.key]).toFixed(s.step < 0.01 ? 3 : s.step < 1 ? 2 : 0)}</span></span>
               <input type="range" min={s.min} max={s.max} step={s.step} value={Number(params[s.key])}
                 onChange={e => setParams({ ...params, [s.key]: parseFloat(e.target.value) })}
-                onMouseUp={() => play()} className="accent-[#4a9eff]" />
+                onMouseUp={() => play()} />
             </label>
           ))}
         </div>
-        <div className="flex items-center gap-2 mt-1">
-          <input value={name} onChange={e => setName(e.target.value)} placeholder="ses_adi"
-            className="h-7 w-40 bg-input border border-border rounded px-2 text-[11px] text-text-primary outline-none font-mono" />
-          <button onClick={save} className="h-7 px-3 rounded bg-accent text-white text-[11px] cursor-pointer hover:bg-accent-hover">{editingId ? 'Güncelle' : 'Projeye Kaydet'}</button>
-          <button onClick={downloadWav} className="h-7 px-3 rounded bg-surface border border-border text-[11px] text-text-secondary cursor-pointer hover:bg-surface-hover">WAV İndir</button>
-          <span className="text-[10px] text-text-muted font-mono">Nimble.playSound(&quot;{name || 'ses'}&quot;)</span>
+        <div className="flex items-center gap-2 pt-2 border-t border-border flex-wrap">
+          <input value={name} onChange={e => setName(e.target.value)} placeholder="ses_adi" aria-label="Ses adı"
+            className="h-8 w-40 bg-input border border-border rounded-md px-2 text-[12px] text-text-primary outline-none font-mono focus:border-accent" />
+          <Button variant="primary" icon={Save} onClick={save}>{editingId ? 'Güncelle' : 'Projeye kaydet'}</Button>
+          <Button variant="secondary" icon={Download} onClick={downloadWav}>WAV</Button>
+          <code className="text-[12px] text-text-muted">Nimble.playSound(&quot;{name || 'ses'}&quot;)</code>
         </div>
       </div>
 
-      <div className="w-48 flex-shrink-0 border-l border-border p-2 flex flex-col gap-1 overflow-y-auto">
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-[10px] text-text-muted uppercase tracking-wide">Projedeki sesler</span>
-          <button onClick={importAudio} className="text-[10px] text-accent cursor-pointer hover:text-accent-hover">+ Dosya</button>
+      <div className="w-52 flex-shrink-0 border-l border-border p-2 flex flex-col gap-0.5 overflow-y-auto">
+        <div className="flex items-center justify-between px-2 pb-1">
+          <span className="text-[11px] text-text-muted">Projedeki sesler</span>
+          <button type="button" onClick={importAudio} className="text-[12px] text-accent-hover cursor-pointer hover:underline flex items-center gap-1"><Upload size={12} />Dosya</button>
         </div>
-        {sounds.length === 0 && <div className="text-[10px] text-text-muted">Henüz ses yok. SFX kaydedin veya .wav/.mp3/.ogg ekleyin.</div>}
+        {sounds.length === 0 && <div className="text-[12px] text-text-muted px-2">Henüz ses yok. Bir efekt kaydet ya da .wav, .mp3, .ogg ekle.</div>}
         {sounds.map(a => (
-          <div key={a.id} className="flex items-center gap-1 group">
-            <button onClick={() => {
-              if (a.type === 'sound') { try { const p = JSON.parse(a.content || '{}') as SfxParams; setParams(p); setName(a.name); setEditingId(a.id); play(p); } catch { /* */ } }
-              else if (a.content) sharedAudio.playUrl(a.id, a.content);
-            }} className="flex-1 min-w-0 h-6 px-2 rounded text-left text-[11px] text-text-secondary hover:bg-surface-hover cursor-pointer truncate">
-              <span className="text-[9px] font-mono mr-1.5" style={{ color: a.type === 'sound' ? '#22c55e' : '#8a4fd1' }}>{a.type === 'sound' ? 'SFX' : 'AUD'}</span>{a.name}
-            </button>
-          </div>
+          <button type="button" key={a.id} onClick={() => {
+            if (a.type === 'sound') { try { const p = JSON.parse(a.content || '{}') as SfxParams; setParams(p); setName(a.name); setEditingId(a.id); play(p); } catch { /* */ } }
+            else if (a.content) sharedAudio.playUrl(a.id, a.content);
+          }} className={`h-7 px-2 rounded-md text-left text-[12px] cursor-pointer truncate flex items-center gap-2 ${editingId === a.id ? 'bg-selection text-text-primary' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}>
+            {a.type === 'sound' ? <AudioLines size={12} className="text-success flex-shrink-0" /> : <Music size={12} className="text-[#c58bff] flex-shrink-0" />}
+            <span className="truncate">{a.name}</span>
+          </button>
         ))}
         {sounds.some(s => s.type === 'audio') && (
-          <button onClick={() => sharedAudio.stopAll()} className="text-[10px] text-text-muted hover:text-error cursor-pointer self-start mt-1">■ Tümünü durdur</button>
+          <button type="button" onClick={() => sharedAudio.stopAll()} className="mt-1 h-7 px-2 rounded-md text-[12px] text-text-muted hover:text-error cursor-pointer flex items-center gap-2"><Square size={11} fill="currentColor" />Hepsini durdur</button>
         )}
       </div>
     </div>

@@ -1,0 +1,66 @@
+{
+  "name": "nimble-engine-desktop",
+  "productName": "Nimble Engine",
+  "version": "0.3.0",
+  "description": "Nimble Engine masaüstü uygulaması (editör + Stüdyo)",
+  "author": "Nimble",
+  "license": "MIT",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "icon": "node make-icon.mjs",
+    "prepare-server": "node prepare.mjs",
+    "start": "electron .",
+    "dist": "node make-icon.mjs && node prepare.mjs && electron-builder --win portable nsis && node finalize.mjs"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "dev.nimble.engine",
+    "productName": "Nimble Engine",
+    "copyright": "MIT lisansı",
+    "directories": {
+      "output": "dist-build",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "loading.html",
+      "package.json",
+      "build/icon.png"
+    ],
+    "afterPack": "./afterpack.cjs",
+    "asar": true,
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "portable",
+        "nsis"
+      ]
+    },
+    "portable": {
+      "artifactName": "NimbleEngine-Tasinabilir-${version}.exe"
+    },
+    "nsis": {
+      "artifactName": "NimbleEngine-Kurulum-${version}.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Nimble Engine",
+      "uninstallDisplayName": "Nimble Engine",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "include": "installer.nsh",
+      "language": "1055",
+      "deleteAppDataOnUninstall": false
+    },
+    "electronLanguages": [
+      "tr",
+      "en-US"
+    ]
+  }
+}

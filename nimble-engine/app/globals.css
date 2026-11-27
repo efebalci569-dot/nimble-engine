@@ -1,81 +1,118 @@
 @import "tailwindcss";
 
+/* ══════════════════════════════════════════════════════════════
+   Nimble editör teması — "Gece atölyesi"
+   Mor-lacivert grafit paneller, mavi seçim, altın sarısı oynat.
+   Altın yalnızca oyunla ilgili eylemlerde (Oynat, oyun modu) kullanılır.
+   ══════════════════════════════════════════════════════════════ */
 @theme inline {
-  --color-background: #1a1a1a;
-  --color-foreground: #e0e0e0;
-  --color-surface: #242424;
-  --color-surface-alt: #2a2a2a;
-  --color-surface-hover: #333333;
-  --color-border: #3a3a3a;
-  --color-border-light: #4a4a4a;
-  --color-text-primary: #e0e0e0;
-  --color-text-secondary: #a0a0a0;
-  --color-text-muted: #707070;
-  --color-accent: #4a9eff;
-  --color-accent-hover: #5ab0ff;
-  --color-success: #4caf50;
-  --color-warning: #ff9800;
-  --color-error: #f44336;
-  --color-panel: #1e1e1e;
-  --color-panel-header: #252526;
-  --color-input: #3c3c3c;
-  --color-selection: #264f78;
-  --color-scrollbar: #424242;
-  --color-scrollbar-hover: #555555;
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: #111018;
+  --color-foreground: #ecebf4;
+  --color-viewport: #0c0b12;
+  --color-panel: #1a1924;
+  --color-panel-header: #1f1e2b;
+  --color-surface: #24232f;
+  --color-surface-alt: #292837;
+  --color-surface-hover: #2e2c3d;
+  --color-input: #13121a;
+  --color-border: #2c2a3b;
+  --color-border-light: #3c3953;
+  --color-text-primary: #ecebf4;
+  --color-text-secondary: #aeabc4;
+  --color-text-muted: #75718e;
+  --color-accent: #5e7cf7;
+  --color-accent-hover: #7690ff;
+  --color-selection: #2b3566;
+  --color-success: #4fd18b;
+  --color-warning: #ff9f43;
+  --color-error: #ff5c6f;
+  --color-gold: #f2b134;
+  --color-gold-deep: #c8741e;
+  --color-scrollbar: #36344a;
+  --color-scrollbar-hover: #4a4766;
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-code);
+  --radius-panel: 8px;
 }
 
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-scrollbar) transparent;
 }
-
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-*::-webkit-scrollbar-thumb {
-  background: var(--color-scrollbar);
-  border-radius: 3px;
-}
-
-*::-webkit-scrollbar-thumb:hover {
-  background: var(--color-scrollbar-hover);
-}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--color-scrollbar); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-thumb:hover { background: var(--color-scrollbar-hover); background-clip: padding-box; border: 2px solid transparent; }
 
 html, body {
   height: 100%;
   overflow: hidden;
   background: var(--color-background);
   color: var(--color-text-primary);
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-ui), system-ui, sans-serif;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
 }
 
-input, textarea, select {
-  user-select: text;
-  -webkit-user-select: text;
+input, textarea, select { user-select: text; -webkit-user-select: text; }
+
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
+
+input[type="range"] { accent-color: var(--color-accent); }
+input[type="checkbox"] { accent-color: var(--color-accent); }
+::placeholder { color: var(--color-text-muted); }
+
+.drag-handle { cursor: grab; }
+.drag-handle:active { cursor: grabbing; }
+
+/* Paneller arası boşluk aynı zamanda boyutlandırma tutamağıdır */
+.gutter-x, .gutter-y { position: relative; flex-shrink: 0; }
+.gutter-x { width: 5px; cursor: col-resize; }
+.gutter-y { height: 5px; cursor: row-resize; }
+.gutter-x::after, .gutter-y::after {
+  content: ""; position: absolute; background: var(--color-accent); opacity: 0; transition: opacity 120ms;
+}
+.gutter-x::after { top: 0; bottom: 0; left: 2px; width: 1px; }
+.gutter-y::after { left: 0; right: 0; top: 2px; height: 1px; }
+.gutter-x:hover::after, .gutter-y:hover::after, .gutter-x:active::after, .gutter-y:active::after { opacity: 1; }
+
+/* Şeffaf piksel alanları için dama zemini */
+.checker {
+  background-color: #1d1c27;
+  background-image:
+    linear-gradient(45deg, #24232f 25%, transparent 25%, transparent 75%, #24232f 75%),
+    linear-gradient(45deg, #24232f 25%, transparent 25%, transparent 75%, #24232f 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 6px 6px;
 }
 
-.drag-handle {
-  cursor: grab;
-}
+.pixelated { image-rendering: pixelated; }
 
-.drag-handle:active {
-  cursor: grabbing;
+/* ── Blueprint (React Flow) ── */
+.bp-canvas .react-flow__pane { cursor: default; }
+.bp-canvas .react-flow__edge-path { stroke-linecap: round; }
+.bp-canvas .react-flow__controls { box-shadow: none; border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden; }
+.bp-canvas .react-flow__controls-button {
+  background: var(--color-panel-header); border-bottom: 1px solid var(--color-border); color: var(--color-text-secondary); width: 28px; height: 28px;
 }
+.bp-canvas .react-flow__controls-button:hover { background: var(--color-surface-hover); }
+.bp-canvas .react-flow__controls-button svg { fill: currentColor; }
+.bp-canvas .react-flow__minimap { background: var(--color-panel); border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden; }
+.bp-canvas .react-flow__handle { transition: transform 80ms; }
+.bp-canvas .react-flow__handle:hover { transform: scale(1.25); }
+.bp-canvas .react-flow__node.selected > div { outline: 2px solid #f5c35b; outline-offset: 2px; }
+.bp-canvas .react-flow__attribution { display: none; }
 
-.panel-resizer {
-  transition: background-color 0.15s;
+/* Pin şekilleri */
+.pin-exec {
+  width: 12px !important; height: 12px !important; border: 0 !important; border-radius: 0 !important;
+  clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%);
 }
+.pin-data { width: 11px !important; height: 11px !important; border-radius: 999px !important; border-width: 2px !important; }
 
-.panel-resizer:hover {
-  background-color: var(--color-accent);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }

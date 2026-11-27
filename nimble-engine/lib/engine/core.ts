@@ -276,6 +276,9 @@ export class NimbleEngine {
   private flashColor = '#ffffff';
   private timeScale = 1;
   private paused = false;
+  /** Editördeki Duraklat düğmesi */
+  setPaused(v: boolean) { this.paused = v; }
+  get isPaused() { return this.paused; }
   private viewport = { x: 0, y: 0, scale: 1, w: 320, h: 180 };
   private buffer: HTMLCanvasElement | null = null;
   private lightCanvas: HTMLCanvasElement | null = null;

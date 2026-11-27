@@ -6,6 +6,11 @@ import MenuBar, { type MenuItem } from './MenuBar';
 import { OBJECT_PRESETS } from '@/lib/engine/presets';
 import { TEMPLATES } from '@/lib/engine/templates';
 import { downloadGameHtml } from '@/lib/export-html';
+import { useState } from 'react';
+import { Play, Square, Pause, ExternalLink, Sparkles, Upload } from 'lucide-react';
+import { engine } from '@/lib/engine/instance';
+import { Button, IconButton } from '@/components/ui/kit';
+import SpriteIcon from '@/components/site/SpriteIcon';
 
 export default function EditorToolbar() {
   const router = useRouter();
@@ -19,6 +24,7 @@ export default function EditorToolbar() {
     activeScene, addScene, duplicateScene, deleteScene, setScene, addConsoleMessage,
     openStudio,
   } = useEditorStore();
+  const [paused, setPaused] = useState(false);
 
   const importNimble = () => {
     const input = document.createElement('input');
@@ -46,7 +52,7 @@ export default function EditorToolbar() {
 
   const openPlayer = () => {
     useEditorStore.getState().saveProject();
-    window.open('/play', '_blank');
+    window.open('/play', '_blank', 'noopener,noreferrer');
   };
 
   const presetGroups = [...new Set(OBJECT_PRESETS.map(p => p.group))];
@@ -93,16 +99,18 @@ export default function EditorToolbar() {
       { label: 'Yakınlaştırma', shortcut: 'Z', action: () => setDragMode('zoom'), checked: dragMode === 'zoom' },
       { divider: true },
       ...((!project || project.mode === 'code') ? [{ label: 'Kod Editörü', action: () => setEditorTab('code') }] : []),
-      ...((!project || project.mode === 'block') ? [{ label: 'Blok Editörü', action: () => setEditorTab('block') }] : []),
+      ...((!project || project.mode === 'block' || project.mode === 'hybrid') ? [{ label: 'Blueprint', action: () => setEditorTab('block') }] : []),
       { label: 'Konsol', action: () => setEditorTab('console') },
       { label: 'Piksel Editörü', action: () => setEditorTab('pixel') },
-      { label: 'Ses Laboratuvarı', action: () => setEditorTab('sound') },
+      { label: 'Ses', action: () => setEditorTab('sound') },
       { label: 'API Başvurusu', action: () => setEditorTab('api') },
       { divider: true },
       { label: 'Stüdyo: Karakter Oluşturucu', action: () => openStudio('character', null) },
       { label: 'Stüdyo: Harita Oluşturucu', action: () => openStudio('map') },
       { label: 'Stüdyo: Piksel Çizim', action: () => openStudio('pixel') },
       { label: 'Stüdyo: Serbest Çizim', action: () => openStudio('paint', null) },
+      { label: 'Stüdyo: Animasyon', action: () => openStudio('anim') },
+      { label: 'Stüdyo: Ses ve Müzik', action: () => openStudio('sound') },
       { divider: true },
       { label: 'Konsolu Temizle', action: clearConsole },
     ],
@@ -134,45 +142,37 @@ export default function EditorToolbar() {
   };
 
   return (
-    <div className="h-9 flex-shrink-0 bg-panel-header border-b border-border flex items-center px-2 gap-1 text-xs">
-      <div className="flex items-center gap-1 px-2 text-text-primary font-semibold mr-2">
-        <span className="text-accent">◆</span>
-        Nimble
+    <header className={`h-11 flex-shrink-0 flex items-center gap-1 pl-3 pr-2 text-xs relative ${isPlaying ? 'bg-[#221d16]' : 'bg-background'}`}>
+      <div className="flex items-center gap-2 pr-3 mr-1">
+        <SpriteIcon name="coin" size={18} />
+        <span className="text-[13px] font-semibold tracking-tight text-text-primary">Nimble</span>
       </div>
 
       <MenuBar menus={menus} />
 
-      <div className="w-px h-4 bg-border mx-1.5" />
-
-      <button
-        onClick={() => {
-          setIsPlaying(!isPlaying);
-        }}
-        className={`h-7 px-3 rounded text-[11px] font-medium cursor-pointer transition-colors flex items-center gap-1.5 ${
-          isPlaying
-            ? 'bg-error/20 text-error hover:bg-error/30'
-            : 'bg-success/20 text-success hover:bg-success/30'
-        }`}
-      >
-        {isPlaying ? '⏹ Durdur' : '▶ Çalıştır'}
-      </button>
-      <button onClick={() => openStudio()} title="Karakter, harita ve çizim stüdyosu"
-        className="h-7 px-2.5 rounded text-[11px] text-text-primary bg-accent/15 hover:bg-accent/25 cursor-pointer transition-colors">
-        ✦ Stüdyo
-      </button>
-      <button onClick={exportHtml} title="Oyunu tek dosyalık HTML olarak indir"
-        className="h-7 px-2.5 rounded text-[11px] text-text-secondary hover:bg-surface-hover hover:text-text-primary cursor-pointer transition-colors">
-        ⇩ Yayınla
-      </button>
+      {/* Oynatma denetimleri ortada: oyun motorlarındaki alışkanlık */}
+      <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1 p-1 rounded-lg bg-panel border border-border">
+        <button type="button" onClick={() => { if (isPlaying) { engine.setPaused(false); setPaused(false); } setIsPlaying(!isPlaying); }}
+          title={isPlaying ? 'Durdur (F5 / Esc)' : 'Oyna (F5)'} aria-label={isPlaying ? 'Durdur' : 'Oyna'}
+          className={`h-7 pl-2.5 pr-3 rounded-md flex items-center gap-1.5 text-[12px] font-semibold cursor-pointer transition-[filter,background] ${isPlaying ? 'bg-error/20 text-error hover:bg-error/30' : 'bg-gold text-[#241f45] hover:brightness-110'}`}>
+          {isPlaying ? <Square size={13} fill="currentColor" strokeWidth={0} /> : <Play size={13} fill="currentColor" strokeWidth={0} />}
+          {isPlaying ? 'Durdur' : 'Oyna'}
+        </button>
+        <IconButton icon={Pause} label={paused ? 'Devam et' : 'Duraklat'} size="md" active={paused} disabled={!isPlaying}
+          onClick={() => { const v = !paused; engine.setPaused(v); setPaused(v); }} className="!w-7 !h-7" />
+        <IconButton icon={ExternalLink} label="Yeni pencerede oyna" size="md" onClick={openPlayer} className="!w-7 !h-7" />
+      </div>
 
       <div className="flex-1" />
 
-      <div className="text-text-muted text-[10px] flex items-center gap-2">
-        {project?.mode === 'code' && <span className="px-1.5 py-0.5 rounded bg-surface text-text-secondary text-[9px]">Kod</span>}
-        {project?.mode === 'block' && <span className="px-1.5 py-0.5 rounded bg-surface text-text-secondary text-[9px]">Blok</span>}
-        {project?.mode === 'hybrid' && <span className="px-1.5 py-0.5 rounded bg-accent/20 text-accent text-[9px] font-medium">Hibrit</span>}
-        <span>{project?.name || 'Proje yok'}</span>
+      <Button icon={Sparkles} variant="ghost" onClick={() => openStudio()} title="Karakter, harita, çizim, animasyon ve ses stüdyosu">Stüdyo</Button>
+      <Button icon={Upload} variant="ghost" onClick={exportHtml} title="Oyunu tek dosyalık HTML olarak indir">Yayınla</Button>
+      <div className="w-px h-5 bg-border mx-2" />
+      <div className="flex items-center gap-2 pr-1 max-w-[220px]">
+        <span className="text-[12px] text-text-secondary truncate">{project?.name || 'Proje yok'}</span>
+        {project && <span className="px-1.5 h-5 inline-flex items-center rounded text-[11px] bg-surface text-text-muted">{project.mode === 'code' ? 'Kod' : project.mode === 'block' ? 'Blueprint' : 'Hibrit'}</span>}
       </div>
-    </div>
+      {isPlaying && <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-gold" aria-hidden />}
+    </header>
   );
 }

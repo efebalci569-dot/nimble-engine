@@ -9,6 +9,10 @@ import { parseSpriteContent, pixelSpriteToDataURL } from '@/lib/engine/assets';
 import { readTilemap } from '@/lib/engine/physics';
 import { SFX_PRESETS } from '@/lib/engine/audio';
 import { PARTICLE_PRESETS } from '@/lib/engine/particles';
+import {
+  SlidersHorizontal, ChevronRight, Trash2, Image as ImageIcon, Film, Weight, Square, Video, Lightbulb, Sparkles, Volume2, Type, Grid3x3,
+  Move, Plus, FileCode2, Workflow, X, Clapperboard, Tag, Box, type LucideIcon,
+} from 'lucide-react';
 
 interface Vec2InputProps { label: string; value: { x: number; y: number }; onChange: (v: { x: number; y: number }) => void; }
 interface NumberInputProps { label: string; value: number; onChange: (v: number) => void; step?: number; }
@@ -16,17 +20,22 @@ interface ColorInputProps { label: string; value: string; onChange: (v: string) 
 interface ToggleInputProps { label: string; value: boolean; onChange: (v: boolean) => void; }
 interface PropertyInputProps { prop: ScriptProperty; value: unknown; onChange: (v: unknown) => void; }
 
+const rowCls = 'grid grid-cols-[minmax(84px,42%)_minmax(0,1fr)] items-center gap-2 min-h-[26px]';
+const labelCls = 'text-[12px] text-text-secondary truncate';
+const fieldCls = 'h-[26px] w-full bg-input border border-border rounded-md px-2 text-[12px] text-text-primary outline-none focus:border-accent transition-colors';
+
 function Vec2Input({ label, value, onChange }: Vec2InputProps) {
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-[10px] text-text-muted uppercase tracking-wide">{label}</span>
-      <div className="flex gap-1.5">
+    <div className={rowCls}>
+      <span className={labelCls}>{label}</span>
+      <div className="flex gap-1">
         {(['x', 'y'] as const).map(axis => (
-          <div key={axis} className="flex-1 flex items-center gap-1 bg-input rounded px-2 h-6 border border-border">
-            <span className="text-[10px] text-text-muted">{axis.toUpperCase()}</span>
+          <label key={axis} className="flex-1 min-w-0 flex items-center bg-input rounded-md h-[26px] border border-border focus-within:border-accent overflow-hidden">
+            <span className={`w-5 h-full flex items-center justify-center text-[11px] font-semibold ${axis === 'x' ? 'text-[#ff7a88] bg-[#ff7a88]/10' : 'text-[#6fdc8c] bg-[#6fdc8c]/10'}`}>{axis.toUpperCase()}</span>
             <input type="number" value={value?.[axis] ?? 0} onChange={e => onChange({ ...value, [axis]: parseFloat(e.target.value) || 0 })}
-              className="flex-1 bg-transparent text-[11px] text-text-primary outline-none w-full" />
-          </div>
+              aria-label={`${label} ${axis.toUpperCase()}`}
+              className="flex-1 min-w-0 bg-transparent px-1.5 text-[12px] text-text-primary outline-none tabular-nums" />
+          </label>
         ))}
       </div>
     </div>
@@ -35,57 +44,102 @@ function Vec2Input({ label, value, onChange }: Vec2InputProps) {
 
 function NumberInput({ label, value, onChange, step = 1 }: NumberInputProps) {
   return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-[10px] text-text-muted uppercase tracking-wide truncate">{label}</span>
-      <input type="number" value={value} step={step} onChange={e => onChange(parseFloat(e.target.value) || 0)}
-        className="w-20 h-6 bg-input border border-border rounded px-2 text-[11px] text-text-primary outline-none text-right flex-shrink-0" />
-    </div>
+    <label className={rowCls}>
+      <span className={labelCls}>{label}</span>
+      <input type="number" value={value} step={step} onChange={e => onChange(parseFloat(e.target.value) || 0)} className={`${fieldCls} tabular-nums`} />
+    </label>
   );
 }
 
 function ColorInput({ label, value, onChange }: ColorInputProps) {
   return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-[10px] text-text-muted uppercase tracking-wide">{label}</span>
-      <div className="flex items-center gap-1.5">
-        <input type="color" value={value} onChange={e => onChange(e.target.value)} className="w-6 h-6 rounded border border-border cursor-pointer bg-transparent" />
-        <input type="text" value={value} onChange={e => onChange(e.target.value)}
-          className="w-20 h-6 bg-input border border-border rounded px-2 text-[11px] text-text-primary outline-none" />
+    <div className={rowCls}>
+      <span className={labelCls}>{label}</span>
+      <div className="flex items-center gap-1 min-w-0">
+        <label className="relative w-[26px] h-[26px] rounded-md border border-border-light overflow-hidden flex-shrink-0 cursor-pointer" style={{ background: value }} title="Renk seç">
+          <input type="color" value={value} onChange={e => onChange(e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" aria-label={label} />
+        </label>
+        <input type="text" value={value} onChange={e => onChange(e.target.value)} className={`${fieldCls} font-mono`} />
       </div>
     </div>
   );
 }
 
+function Switch({ value, onChange, label, size = 'md' }: { value: boolean; onChange: (v: boolean) => void; label: string; size?: 'sm' | 'md' }) {
+  const w = size === 'sm' ? 'w-7 h-4' : 'w-8 h-[18px]';
+  const k = size === 'sm' ? 'w-3 h-3' : 'w-3.5 h-3.5';
+  return (
+    <button type="button" role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)}
+      className={`${w} rounded-full transition-colors cursor-pointer flex-shrink-0 flex items-center px-[2px] ${value ? 'bg-accent' : 'bg-surface-hover'}`}>
+      <span className={`${k} rounded-full bg-white shadow transition-transform ${value ? (size === 'sm' ? 'translate-x-3' : 'translate-x-[14px]') : ''}`} />
+    </button>
+  );
+}
+
 function ToggleInput({ label, value, onChange }: ToggleInputProps) {
   return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-[10px] text-text-muted uppercase tracking-wide">{label}</span>
-      <button onClick={() => onChange(!value)}
-        className={`w-8 h-4 rounded-full transition-colors cursor-pointer flex-shrink-0 ${value ? 'bg-accent' : 'bg-input border border-border'}`}>
-        <div className={`w-3 h-3 rounded-full bg-white transition-transform mx-0.5 ${value ? 'translate-x-4' : ''}`} />
-      </button>
+    <div className={rowCls}>
+      <span className={labelCls}>{label}</span>
+      <Switch value={value} onChange={onChange} label={label} />
     </div>
   );
 }
 
 function TextInput({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-[10px] text-text-muted uppercase tracking-wide">{label}</span>
-      <input type="text" value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)}
-        className="w-28 h-6 bg-input border border-border rounded px-2 text-[11px] text-text-primary outline-none" />
-    </div>
+    <label className={rowCls}>
+      <span className={labelCls}>{label}</span>
+      <input type="text" value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} className={fieldCls} />
+    </label>
   );
 }
 
 function SelectInput({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
   return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-[10px] text-text-muted uppercase tracking-wide">{label}</span>
-      <select value={value} onChange={e => onChange(e.target.value)}
-        className="w-28 h-6 bg-input border border-border rounded px-1 text-[11px] text-text-primary outline-none cursor-pointer">
+    <label className={rowCls}>
+      <span className={labelCls}>{label}</span>
+      <select value={value} onChange={e => onChange(e.target.value)} className={`${fieldCls} cursor-pointer`}>
         {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
+    </label>
+  );
+}
+
+const COMPONENT_META: Record<string, { label: string; icon: LucideIcon; tint: string }> = {
+  SpriteRenderer: { label: 'Sprite', icon: ImageIcon, tint: '#5ad1e8' },
+  AnimationPlayer: { label: 'Animasyon', icon: Film, tint: '#ff8bd1' },
+  Rigidbody: { label: 'Fizik gövdesi', icon: Weight, tint: '#a99bff' },
+  BoxCollider: { label: 'Kutu çarpıştırıcı', icon: Square, tint: '#6fdc8c' },
+  Camera2D: { label: 'Kamera', icon: Video, tint: '#7fb2ff' },
+  Light2D: { label: 'Işık', icon: Lightbulb, tint: '#f2b134' },
+  ParticleEmitter: { label: 'Parçacık yayıcı', icon: Sparkles, tint: '#ff8bd1' },
+  AudioSource: { label: 'Ses kaynağı', icon: Volume2, tint: '#4fd18b' },
+  Text: { label: 'Metin', icon: Type, tint: '#c7c3dc' },
+  Tilemap: { label: 'Tilemap', icon: Grid3x3, tint: '#7ccf5a' },
+};
+
+/** Unity tarzı açılır-kapanır bileşen kartı */
+function Foldout({ title, icon: Icon, tint, enabled, onToggle, onRemove, children, defaultOpen = true }: {
+  title: string; icon: LucideIcon; tint: string; enabled?: boolean; onToggle?: (v: boolean) => void; onRemove?: () => void; children?: React.ReactNode; defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="border-b border-border">
+      <div className="h-[32px] flex items-center gap-2 px-2 group/fold">
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex items-center gap-1.5 flex-1 min-w-0 text-left cursor-pointer">
+          <ChevronRight size={13} className={`text-text-muted transition-transform ${open ? 'rotate-90' : ''}`} />
+          <Icon size={14} style={{ color: enabled === false ? 'var(--color-text-muted)' : tint }} />
+          <span className={`text-[12px] font-semibold truncate ${enabled === false ? 'text-text-muted' : 'text-text-primary'}`}>{title}</span>
+        </button>
+        {onRemove && (
+          <button type="button" onClick={onRemove} title="Bileşeni kaldır" aria-label="Bileşeni kaldır"
+            className="w-6 h-6 rounded-md flex items-center justify-center text-text-muted opacity-0 group-hover/fold:opacity-100 hover:text-error hover:bg-error/10 cursor-pointer">
+            <Trash2 size={13} />
+          </button>
+        )}
+        {onToggle && <Switch value={!!enabled} onChange={onToggle} label={`${title} etkin`} size="sm" />}
+      </div>
+      {open && children && <div className="px-3 pb-3 pt-0.5 flex flex-col gap-1.5">{children}</div>}
     </div>
   );
 }
@@ -115,7 +169,7 @@ function PropertyInput({ prop, value, onChange }: PropertyInputProps) {
     case 'string':
       return (
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] text-text-muted uppercase tracking-wide truncate">{label}</span>
+          <span className="text-[12px] text-text-secondary truncate">{label}</span>
           <input
             type="text"
             value={value as string}
@@ -216,7 +270,7 @@ function TilePalette({ tileset, brush, onPick }: { tileset: AssetFolder | undefi
   const count = Math.max(thumbs.length, tileset ? 0 : 8);
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[10px] text-text-muted uppercase tracking-wide">Fırça (B tuşu ile boya, sağ tık siler)</span>
+      <span className="text-[12px] text-text-secondary">Fırça (B tuşu ile boya, sağ tık siler)</span>
       <div className="grid grid-cols-6 gap-1">
         <button onClick={() => onPick(0)} title="Silgi"
           className={`aspect-square rounded border text-[10px] text-text-muted cursor-pointer ${brush === 0 ? 'border-accent bg-accent/15' : 'border-border bg-input'}`}>⌫</button>
@@ -268,35 +322,40 @@ function SceneSettingsPanel() {
   const resKey = `${st.resolution.x}x${st.resolution.y}`;
   const presets = ['160x144', '256x224', '320x180', '320x240', '384x216', '480x270', '640x360'];
   return (
-    <div className="flex flex-col gap-2">
-      <TextInput label="Sahne Adı" value={activeScene.name} onChange={v => renameScene(activeScene.id, v)} />
-      <ColorInput label="Arka Plan" value={activeScene.backgroundColor} onChange={updateSceneBackground} />
-      <div className="h-px bg-border/60" />
-      <span className="text-[10px] text-text-secondary font-medium">Piksel Render</span>
-      <ToggleInput label="Piksel Mükemmel" value={st.pixelPerfect} onChange={v => set('pixelPerfect', v)} />
-      <SelectInput label="Çözünürlük" value={presets.includes(resKey) ? resKey : 'custom'}
-        options={[...presets.map(p => ({ value: p, label: p.replace('x', ' × ') })), ...(presets.includes(resKey) ? [] : [{ value: 'custom', label: 'Özel' }])]}
-        onChange={v => { if (v === 'custom') return; const [x, y] = v.split('x').map(Number); set('resolution', { x, y }); }} />
-      <Vec2Input label="Özel Çözünürlük" value={st.resolution} onChange={v => set('resolution', { x: Math.max(16, Math.round(v.x)), y: Math.max(16, Math.round(v.y)) })} />
-      <div className="h-px bg-border/60" />
-      <span className="text-[10px] text-text-secondary font-medium">Fizik</span>
-      <NumberInput label="Yerçekimi" value={st.gravity} step={50} onChange={v => set('gravity', v)} />
-      <ToggleInput label="Y-Sıralama" value={st.ySort} onChange={v => set('ySort', v)} />
-      <div className="h-px bg-border/60" />
-      <span className="text-[10px] text-text-secondary font-medium">Işık & Efektler</span>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] text-text-muted uppercase tracking-wide">Ortam Işığı</span>
-        <input type="range" min={0} max={1} step={0.01} value={st.ambientLight} onChange={e => set('ambientLight', parseFloat(e.target.value))} className="w-24 accent-[#4a9eff]" />
-      </div>
-      <ColorInput label="Karanlık Rengi" value={st.ambientColor} onChange={v => set('ambientColor', v)} />
-      <ToggleInput label="Tarama Çizgisi" value={st.scanlines} onChange={v => set('scanlines', v)} />
-      <ToggleInput label="Vinyet" value={st.vignette} onChange={v => set('vignette', v)} />
-      <div className="h-px bg-border/60" />
-      <span className="text-[10px] text-text-secondary font-medium">Hata Ayıklama & Editör</span>
-      <ToggleInput label="Çarpışmaları Göster" value={st.showColliders} onChange={v => set('showColliders', v)} />
-      <ToggleInput label="FPS Göster" value={st.showFps} onChange={v => set('showFps', v)} />
-      <ToggleInput label="Izgaraya Yapış" value={st.snapToGrid} onChange={v => set('snapToGrid', v)} />
-      <NumberInput label="Izgara Boyutu" value={st.gridSize} onChange={v => set('gridSize', Math.max(1, v))} />
+    <div className="flex flex-col">
+      <Foldout title="Sahne" icon={Clapperboard} tint="#7fb2ff">
+        <TextInput label="Ad" value={activeScene.name} onChange={v => renameScene(activeScene.id, v)} />
+        <ColorInput label="Arka plan" value={activeScene.backgroundColor} onChange={updateSceneBackground} />
+      </Foldout>
+      <Foldout title="Piksel görüntü" icon={Grid3x3} tint="#5ad1e8">
+        <ToggleInput label="Piksel mükemmel" value={st.pixelPerfect} onChange={v => set('pixelPerfect', v)} />
+        <SelectInput label="Çözünürlük" value={presets.includes(resKey) ? resKey : 'custom'}
+          options={[...presets.map(p => ({ value: p, label: p.replace('x', ' × ') })), ...(presets.includes(resKey) ? [] : [{ value: 'custom', label: 'Özel' }])]}
+          onChange={v => { if (v === 'custom') return; const [x, y] = v.split('x').map(Number); set('resolution', { x, y }); }} />
+        <Vec2Input label="Özel çözünürlük" value={st.resolution} onChange={v => set('resolution', { x: Math.max(16, Math.round(v.x)), y: Math.max(16, Math.round(v.y)) })} />
+      </Foldout>
+      <Foldout title="Fizik" icon={Weight} tint="#a99bff">
+        <NumberInput label="Yerçekimi" value={st.gravity} step={50} onChange={v => set('gravity', v)} />
+        <ToggleInput label="Y sıralama" value={st.ySort} onChange={v => set('ySort', v)} />
+      </Foldout>
+      <Foldout title="Işık ve efektler" icon={Lightbulb} tint="#f2b134">
+        <div className={rowCls}>
+          <span className={labelCls}>Ortam ışığı</span>
+          <div className="flex items-center gap-2">
+            <input type="range" min={0} max={1} step={0.01} value={st.ambientLight} onChange={e => set('ambientLight', parseFloat(e.target.value))} className="flex-1 min-w-0" aria-label="Ortam ışığı" />
+            <span className="w-9 text-right text-[12px] tabular-nums text-text-secondary">{Math.round(st.ambientLight * 100)}%</span>
+          </div>
+        </div>
+        <ColorInput label="Karanlık rengi" value={st.ambientColor} onChange={v => set('ambientColor', v)} />
+        <ToggleInput label="Tarama çizgisi" value={st.scanlines} onChange={v => set('scanlines', v)} />
+        <ToggleInput label="Vinyet" value={st.vignette} onChange={v => set('vignette', v)} />
+      </Foldout>
+      <Foldout title="Editör ve hata ayıklama" icon={SlidersHorizontal} tint="#9b98b3" defaultOpen={false}>
+        <ToggleInput label="Çarpışmaları göster" value={st.showColliders} onChange={v => set('showColliders', v)} />
+        <ToggleInput label="FPS göster" value={st.showFps} onChange={v => set('showFps', v)} />
+        <ToggleInput label="Izgaraya yapış" value={st.snapToGrid} onChange={v => set('snapToGrid', v)} />
+        <NumberInput label="Izgara boyutu" value={st.gridSize} onChange={v => set('gridSize', Math.max(1, v))} />
+      </Foldout>
     </div>
   );
 }
@@ -306,7 +365,7 @@ export default function InspectorPanel() {
     activeScene, activeObjectId, updateObjectTransform, updateComponentProperty,
     project, attachScript, detachScript, openScript,
     renameObject, setObjectTag, addComponent, removeComponent, openSprite,
-    tileBrush, setTileBrush, resizeTilemap,
+    tileBrush, setTileBrush, resizeTilemap, openStudio,
   } = useEditorStore();
   const [showScriptPicker, setShowScriptPicker] = useState(false);
   const [showComponentPicker, setShowComponentPicker] = useState(false);
@@ -316,12 +375,13 @@ export default function InspectorPanel() {
   if (!obj) {
     return (
       <div className="flex flex-col h-full">
-        <div className="h-8 flex items-center px-3 border-b border-border flex-shrink-0">
-          <span className="text-[11px] font-medium text-text-secondary">Denetçi</span>
-          <span className="ml-auto text-[9px] text-text-muted">Sahne ayarları</span>
-        </div>
-        <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-3">
-          <div className="text-text-muted text-[10px]">Nesne seçin — veya sahne ayarlarını düzenleyin</div>
+        <header className="h-[34px] flex items-center gap-2 px-3 border-b border-border flex-shrink-0">
+          <SlidersHorizontal size={14} className="text-text-muted" />
+          <h2 className="text-[12px] font-semibold text-text-primary m-0">Denetçi</h2>
+          <span className="ml-auto text-[11px] text-text-muted">Sahne ayarları</span>
+        </header>
+        <div className="flex-1 overflow-y-auto">
+          <p className="px-3 py-2.5 text-[12px] text-text-muted border-b border-border m-0">Bir nesne seçtiğinde ayarları burada görünür. Şimdilik sahnenin ayarlarını düzenliyorsun.</p>
           <SceneSettingsPanel />
         </div>
       </div>
@@ -347,16 +407,16 @@ export default function InspectorPanel() {
       case 'sprite': return (
         <div key={f.key} className="flex flex-col gap-1">
           <SelectInput label={f.label} value={String(v ?? '')}
-            options={[{ value: '', label: '— şekil —' }, ...spriteAssets.map(a => ({ value: a.id, label: a.name }))]}
+            options={[{ value: '', label: 'Şekil (sprite yok)' }, ...spriteAssets.map(a => ({ value: a.id, label: a.name }))]}
             onChange={x => setProp(comp, f.key, x || null)} />
           {typeof v === 'string' && project?.assets[v] && (
-            <button onClick={() => openSprite(v)} className="text-[10px] text-accent hover:text-accent-hover cursor-pointer self-end">Piksel editörde aç →</button>
+            <button onClick={() => openSprite(v)} className="text-[10px] text-accent hover:text-accent-hover cursor-pointer self-end">Piksel editörde aç</button>
           )}
         </div>
       );
       case 'sound': return (
         <SelectInput key={f.key} label={f.label} value={String(v ?? '')}
-          options={[{ value: '', label: '— yok —' }, ...soundAssets.map(a => ({ value: a.name, label: a.name })), ...Object.keys(SFX_PRESETS).map(k => ({ value: k, label: `⚡ ${k}` }))]}
+          options={[{ value: '', label: 'Yok' }, ...soundAssets.map(a => ({ value: a.name, label: a.name })), ...Object.keys(SFX_PRESETS).map(k => ({ value: k, label: `Hazır ses: ${k}` }))]}
           onChange={x => setProp(comp, f.key, x)} />
       );
     }
@@ -370,204 +430,201 @@ export default function InspectorPanel() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="h-8 flex items-center px-3 border-b border-border flex-shrink-0">
-        <span className="text-[11px] font-medium text-text-secondary">Denetçi</span>
-      </div>
-      <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <span className="text-[10px] text-text-muted uppercase tracking-wide">Ad</span>
-          <input value={obj.name} onChange={e => renameObject(obj.id, e.target.value)}
-            className="h-6 bg-input border border-border rounded px-2 text-[11px] text-text-primary outline-none focus:border-accent" />
+      <header className="h-[34px] flex items-center gap-2 px-3 border-b border-border flex-shrink-0">
+        <SlidersHorizontal size={14} className="text-text-muted" />
+        <h2 className="text-[12px] font-semibold text-text-primary m-0">Denetçi</h2>
+      </header>
+      <div className="flex-1 overflow-y-auto">
+        {/* Nesne kimliği */}
+        <div className="p-3 flex flex-col gap-2 border-b border-border">
+          <div className="flex items-center gap-2">
+            <span className="w-7 h-7 rounded-md bg-surface flex items-center justify-center flex-shrink-0"><Box size={15} className="text-accent" /></span>
+            <input value={obj.name} onChange={e => renameObject(obj.id, e.target.value)} aria-label="Nesne adı"
+              className="flex-1 min-w-0 h-7 bg-input border border-border rounded-md px-2 text-[13px] font-semibold text-text-primary outline-none focus:border-accent" />
+          </div>
+          <label className="flex items-center gap-2">
+            <Tag size={13} className="text-text-muted ml-1.5" />
+            <input value={obj.tag} placeholder="Etiket yok" onChange={e => setObjectTag(obj.id, e.target.value)} aria-label="Etiket"
+              className="flex-1 min-w-0 h-[26px] bg-input border border-border rounded-md px-2 text-[12px] text-text-primary outline-none focus:border-accent" />
+          </label>
         </div>
-        <TextInput label="Etiket" value={obj.tag} placeholder="Untagged" onChange={v => setObjectTag(obj.id, v)} />
 
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[10px] text-text-secondary font-medium">Dönüşüm</span>
-          <Vec2Input label="Pozisyon" value={obj.transform.position} onChange={v => updateObjectTransform(obj.id, 'position', v)} />
+        <Foldout title="Dönüşüm" icon={Move} tint="#ff9f43">
+          <Vec2Input label="Konum" value={obj.transform.position} onChange={v => updateObjectTransform(obj.id, 'position', v)} />
           <NumberInput label="Döndürme" value={obj.transform.rotation} onChange={v => updateObjectTransform(obj.id, 'rotation', v)} />
           <Vec2Input label="Ölçek" value={obj.transform.scale} onChange={v => updateObjectTransform(obj.id, 'scale', v)} />
-        </div>
+        </Foldout>
 
-        <div className="h-px bg-border" />
-
-        {obj.components.map(comp => (
-          <div key={comp.type} className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between group/comp">
-              <span className="text-[10px] text-text-secondary font-medium">{comp.type}</span>
-              <div className="flex items-center gap-1.5">
-                <button onClick={() => removeComponent(obj.id, comp.type)} title="Bileşeni kaldır"
-                  className="text-[9px] text-text-muted opacity-0 group-hover/comp:opacity-100 hover:text-error cursor-pointer">✕</button>
-                <button onClick={() => updateComponentProperty(obj.id, comp.type, 'enabled', !comp.enabled)}
-                  className={`w-5 h-3 rounded-full transition-colors cursor-pointer ${comp.enabled ? 'bg-success' : 'bg-input border border-border'}`}>
-                  <div className={`w-2 h-2 rounded-full bg-white transition-transform mx-0.5 ${comp.enabled ? 'translate-x-2.5' : ''}`} />
-                </button>
-              </div>
-            </div>
-            {comp.enabled && comp.type === 'SpriteRenderer' && (
-              <div className="flex flex-col gap-1.5 pl-2">
-                <ColorInput label="Renk" value={(comp.properties.color as string) || '#ffffff'} onChange={v => updateComponentProperty(obj.id, comp.type, 'color', v)} />
-                <NumberInput label="Opaklık" value={(comp.properties.opacity as number) ?? 1} onChange={v => updateComponentProperty(obj.id, comp.type, 'opacity', v)} step={0.1} />
-                <ToggleInput label="X Aynala" value={(comp.properties.flipX as boolean) ?? false} onChange={v => updateComponentProperty(obj.id, comp.type, 'flipX', v)} />
-                <ToggleInput label="Y Aynala" value={(comp.properties.flipY as boolean) ?? false} onChange={v => updateComponentProperty(obj.id, comp.type, 'flipY', v)} />
-              </div>
-            )}
-            {comp.enabled && comp.type === 'AnimationPlayer' && (
-              <div className="text-[10px] text-text-muted pl-2">Klip sayısı: {((comp.properties.clips as unknown[]) || []).length}</div>
-            )}
-            {comp.enabled && comp.type === 'AnimationPlayer' && (
-              <div className="flex flex-col gap-1.5 pl-2">
-                <ToggleInput label="Oynuyor" value={!!comp.properties.playing} onChange={v => setProp(comp, 'playing', v)} />
-                <TextInput label="Aktif Klip" value={String(comp.properties.currentClip ?? '')} onChange={v => setProp(comp, 'currentClip', v || null)} />
-                <NumberInput label="Hız" value={Number(comp.properties.speed ?? 1)} step={0.1} onChange={v => setProp(comp, 'speed', v)} />
-                <ClipEditor clips={(comp.properties.clips as AnimationClip[]) || []} onChange={clips => setProp(comp, 'clips', clips)} />
-                <div className="text-[9px] text-text-muted">Klip yoksa sprite&apos;ın tüm kareleri sırayla oynatılır.</div>
-              </div>
-            )}
-            {comp.enabled && comp.type === 'Rigidbody' && (
-              <div className="flex flex-col gap-1.5 pl-2">
-                <NumberInput label="Kütle" value={(comp.properties.mass as number) ?? 1} onChange={v => updateComponentProperty(obj.id, comp.type, 'mass', v)} step={0.1} />
-                <NumberInput label="Yerçekimi" value={(comp.properties.gravityScale as number) ?? 1} onChange={v => updateComponentProperty(obj.id, comp.type, 'gravityScale', v)} step={0.1} />
-                <ToggleInput label="Kinematik" value={(comp.properties.isKinematic as boolean) ?? false} onChange={v => updateComponentProperty(obj.id, comp.type, 'isKinematic', v)} />
-              </div>
-            )}
-            {comp.enabled && comp.type === 'BoxCollider' && (
-              <div className="flex flex-col gap-1.5 pl-2">
-                <Vec2Input label="Boyut" value={(comp.properties.size as { x: number; y: number }) ?? { x: 1, y: 1 }} onChange={v => updateComponentProperty(obj.id, comp.type, 'size', v)} />
-                <ToggleInput label="Tetikleyici" value={(comp.properties.isTrigger as boolean) ?? false} onChange={v => updateComponentProperty(obj.id, comp.type, 'isTrigger', v)} />
-              </div>
-            )}
-            {comp.enabled && COMPONENT_FIELDS[comp.type] && (
-              <div className="flex flex-col gap-1.5 pl-2">
-                {COMPONENT_FIELDS[comp.type].map(f => renderField(comp, f))}
-              </div>
-            )}
-            {comp.enabled && comp.type === 'ParticleEmitter' && (
-              <div className="flex flex-wrap gap-1 pl-2">
-                {Object.keys(PARTICLE_PRESETS).map(name => (
-                  <button key={name} onClick={() => {
-                    const p = PARTICLE_PRESETS[name];
-                    for (const [k, val] of Object.entries(p)) if (k !== 'count' && k !== 'drag' && k !== 'shape') setProp(comp, k, val);
-                  }} className="h-5 px-1.5 rounded bg-surface hover:bg-surface-hover text-[9px] text-text-secondary cursor-pointer">{name}</button>
-                ))}
-              </div>
-            )}
-            {comp.enabled && comp.type === 'Tilemap' && (() => {
-              const tm = readTilemap(comp.properties);
-              const tileset = tm.tilesetId ? project?.assets[tm.tilesetId] : undefined;
-              return (
-                <div className="flex flex-col gap-1.5 pl-2">
-                  <SelectInput label="Tileset" value={tm.tilesetId ?? ''}
-                    options={[{ value: '', label: '— renkler —' }, ...spriteAssets.map(a => ({ value: a.id, label: a.name }))]}
-                    onChange={v => setProp(comp, 'tilesetId', v || null)} />
-                  <NumberInput label="Karo Boyutu" value={tm.tileSize} onChange={v => setProp(comp, 'tileSize', Math.max(1, v))} />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] text-text-muted uppercase tracking-wide">Boyut</span>
-                    <div className="flex items-center gap-1">
-                      <input type="number" defaultValue={tm.cols} key={`c${tm.cols}`} onBlur={e => resizeTilemap(obj.id, Number(e.target.value), tm.rows)}
-                        className="w-12 h-6 bg-input border border-border rounded px-1 text-[11px] text-text-primary outline-none text-right" />
-                      <span className="text-[10px] text-text-muted">×</span>
-                      <input type="number" defaultValue={tm.rows} key={`r${tm.rows}`} onBlur={e => resizeTilemap(obj.id, tm.cols, Number(e.target.value))}
-                        className="w-12 h-6 bg-input border border-border rounded px-1 text-[11px] text-text-primary outline-none text-right" />
-                    </div>
-                  </div>
-                  <ToggleInput label="Katı" value={tm.solid} onChange={v => setProp(comp, 'solid', v)} />
-                  <TextInput label="Tek Yönlü" value={(tm.oneWayTiles || []).join(',')} placeholder="4,5"
-                    onChange={v => setProp(comp, 'oneWayTiles', v.split(',').map(s => parseInt(s, 10)).filter(n => !isNaN(n)))} />
-                  <TextInput label="Dekor (katı değil)" value={(tm.decorTiles || []).join(',')} placeholder="6,7"
-                    onChange={v => setProp(comp, 'decorTiles', v.split(',').map(s => parseInt(s, 10)).filter(n => !isNaN(n)))} />
-                  <TilePalette tileset={tileset} brush={tileBrush} onPick={setTileBrush} />
-                  <button onClick={() => { if (confirm('Tüm karolar silinsin mi?')) setProp(comp, 'data', new Array(tm.cols * tm.rows).fill(0)); }}
-                    className="text-[10px] text-error/70 hover:text-error cursor-pointer self-start">Haritayı temizle</button>
-                </div>
-              );
-            })()}
-            <div className="h-px bg-border/50" />
-          </div>
-        ))}
-
-        <div className="flex flex-col gap-1.5">
-          <button onClick={() => setShowComponentPicker(!showComponentPicker)}
-            className="h-7 rounded border border-dashed border-border text-[10px] text-text-secondary hover:border-accent hover:text-accent cursor-pointer transition-colors">
-            + Bileşen Ekle
-          </button>
-          {showComponentPicker && (
-            <div className="bg-input border border-border rounded p-1 flex flex-col gap-0.5">
-              {missingComponents.length === 0 && <div className="text-[10px] text-text-muted px-2 py-1">Tüm bileşenler ekli</div>}
-              {missingComponents.map(c => (
-                <button key={c.type} onClick={() => { addComponent(obj.id, c.type); setShowComponentPicker(false); }}
-                  className="flex items-center justify-between px-2 py-1 rounded text-left hover:bg-surface-hover cursor-pointer">
-                  <span className="text-[11px] text-text-secondary">{c.label}</span>
-                  <span className="text-[9px] text-text-muted">{c.desc}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] text-text-secondary font-medium">Scriptler</span>
-            <button onClick={() => setShowScriptPicker(!showScriptPicker)}
-              className="text-[10px] text-accent hover:text-accent-hover cursor-pointer">+ Ekle</button>
-          </div>
-
-          {obj.scriptBindings.length === 0 && (
-            <div className="text-[10px] text-text-muted pl-2">Script yok</div>
-          )}
-
-          {obj.scriptBindings.map(binding => {
-            const asset = project?.assets[binding.scriptId];
-            const scriptProps = allScriptProps(asset);
-            return (
-              <div key={binding.scriptId} className="flex flex-col gap-1 pl-2 py-1 rounded hover:bg-surface-hover group">
-                <div className="flex items-center gap-2">
-                  <span className="text-[9px] font-mono font-bold" style={{ color: binding.scriptType === 'js' ? '#f59e0b' : '#7c3aed' }}>
-                    {binding.scriptType === 'js' ? 'JS' : 'NB'}
-                  </span>
-                  <button onClick={() => openScript(binding.scriptId)}
-                    className="flex-1 text-left text-[11px] text-text-secondary hover:text-text-primary cursor-pointer truncate">
-                    {asset?.name || 'Bilinmeyen'}
+        {obj.components.map(comp => {
+          const meta = COMPONENT_META[comp.type] ?? { label: comp.type, icon: Box, tint: '#9b98b3' };
+          return (
+            <Foldout key={comp.type} title={meta.label} icon={meta.icon} tint={meta.tint} enabled={comp.enabled}
+              onToggle={v => updateComponentProperty(obj.id, comp.type, 'enabled', v)}
+              onRemove={() => removeComponent(obj.id, comp.type)}>
+              {comp.type === 'SpriteRenderer' && (
+                <>
+                  <ColorInput label="Renk" value={(comp.properties.color as string) || '#ffffff'} onChange={v => updateComponentProperty(obj.id, comp.type, 'color', v)} />
+                  <NumberInput label="Opaklık" value={(comp.properties.opacity as number) ?? 1} onChange={v => updateComponentProperty(obj.id, comp.type, 'opacity', v)} step={0.1} />
+                  <ToggleInput label="Yatay aynala" value={(comp.properties.flipX as boolean) ?? false} onChange={v => updateComponentProperty(obj.id, comp.type, 'flipX', v)} />
+                  <ToggleInput label="Dikey aynala" value={(comp.properties.flipY as boolean) ?? false} onChange={v => updateComponentProperty(obj.id, comp.type, 'flipY', v)} />
+                </>
+              )}
+              {comp.type === 'AnimationPlayer' && (
+                <>
+                  <ToggleInput label="Oynuyor" value={!!comp.properties.playing} onChange={v => setProp(comp, 'playing', v)} />
+                  <TextInput label="Aktif klip" value={String(comp.properties.currentClip ?? '')} onChange={v => setProp(comp, 'currentClip', v || null)} />
+                  <NumberInput label="Hız" value={Number(comp.properties.speed ?? 1)} step={0.1} onChange={v => setProp(comp, 'speed', v)} />
+                  <ClipEditor clips={(comp.properties.clips as AnimationClip[]) || []} onChange={clips => setProp(comp, 'clips', clips)} />
+                  <button type="button" onClick={() => openStudio('anim')}
+                    className="h-7 rounded-md bg-surface hover:bg-surface-hover text-[12px] text-text-primary cursor-pointer flex items-center justify-center gap-1.5">
+                    <Film size={13} className="text-[#ff8bd1]" /> Animasyon stüdyosunda düzenle
                   </button>
-                  <button onClick={() => detachScript(obj.id, binding.scriptId)}
-                    className="w-4 h-4 flex items-center justify-center text-[9px] text-text-muted opacity-0 group-hover:opacity-100 hover:text-error cursor-pointer">
-                    ✕
-                  </button>
-                </div>
-
-                {scriptProps.length > 0 && (
-                  <div className="flex flex-col gap-1 pl-4 border-l border-border/30">
-                    <span className="text-[9px] text-text-muted uppercase tracking-wide">Properties</span>
-                    {scriptProps.map(prop => (
-                      <PropertyInput
-                        key={prop.name}
-                        prop={{ ...prop, label: prop.label?.split(' — ')[0] || prop.name }}
-                        value={binding.properties?.[prop.name] ?? prop.defaultValue}
-                        onChange={(v) => updateComponentProperty(obj.id, `Script:${binding.scriptId}`, prop.name, v)}
-                      />
+                </>
+              )}
+              {comp.type === 'Rigidbody' && (
+                <>
+                  <NumberInput label="Kütle" value={(comp.properties.mass as number) ?? 1} onChange={v => updateComponentProperty(obj.id, comp.type, 'mass', v)} step={0.1} />
+                  <NumberInput label="Yerçekimi çarpanı" value={(comp.properties.gravityScale as number) ?? 1} onChange={v => updateComponentProperty(obj.id, comp.type, 'gravityScale', v)} step={0.1} />
+                  <ToggleInput label="Kinematik" value={(comp.properties.isKinematic as boolean) ?? false} onChange={v => updateComponentProperty(obj.id, comp.type, 'isKinematic', v)} />
+                </>
+              )}
+              {comp.type === 'BoxCollider' && (
+                <>
+                  <Vec2Input label="Boyut" value={(comp.properties.size as { x: number; y: number }) ?? { x: 1, y: 1 }} onChange={v => updateComponentProperty(obj.id, comp.type, 'size', v)} />
+                  <ToggleInput label="Tetikleyici" value={(comp.properties.isTrigger as boolean) ?? false} onChange={v => updateComponentProperty(obj.id, comp.type, 'isTrigger', v)} />
+                </>
+              )}
+              {COMPONENT_FIELDS[comp.type]?.map(f => renderField(comp, f))}
+              {comp.type === 'ParticleEmitter' && (
+                <div className="flex flex-col gap-1.5 pt-1">
+                  <span className={labelCls}>Hazır efektler</span>
+                  <div className="flex flex-wrap gap-1">
+                    {Object.keys(PARTICLE_PRESETS).map(name => (
+                      <button type="button" key={name} onClick={() => {
+                        const p = PARTICLE_PRESETS[name];
+                        for (const [k, val] of Object.entries(p)) if (k !== 'count' && k !== 'drag' && k !== 'shape') setProp(comp, k, val);
+                      }} className="h-6 px-2 rounded-md bg-surface hover:bg-surface-hover text-[11px] text-text-secondary hover:text-text-primary cursor-pointer">{name}</button>
                     ))}
                   </div>
-                )}
-              </div>
-            );
-          })}
-
-          {showScriptPicker && availableScripts.length > 0 && (
-            <div className="bg-input border border-border rounded p-1.5 flex flex-col gap-0.5 max-h-64 overflow-y-auto">
-              {availableScripts.map(asset => {
-                const isBound = obj.scriptBindings.some(b => b.scriptId === asset.id);
+                </div>
+              )}
+              {comp.type === 'Tilemap' && (() => {
+                const tm = readTilemap(comp.properties);
+                const tileset = tm.tilesetId ? project?.assets[tm.tilesetId] : undefined;
                 return (
-                  <button key={asset.id}
-                    onClick={() => { if (!isBound) attachScript(obj.id, asset.id, asset.type as 'js' | 'nimble'); setShowScriptPicker(false); }}
-                    className={`flex items-center gap-2 px-2 py-1 rounded text-[11px] text-left cursor-pointer ${
-                      isBound ? 'text-text-muted' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
-                    }`}
-                    disabled={isBound}
-                  >
-                    <span className="text-[9px] font-mono font-bold" style={{ color: asset.type === 'js' ? '#f59e0b' : '#7c3aed' }}>
-                      {asset.type === 'js' ? 'JS' : 'NB'}
+                  <>
+                    <SelectInput label="Tileset" value={tm.tilesetId ?? ''}
+                      options={[{ value: '', label: 'Düz renkler' }, ...spriteAssets.map(a => ({ value: a.id, label: a.name }))]}
+                      onChange={v => setProp(comp, 'tilesetId', v || null)} />
+                    <NumberInput label="Karo boyutu" value={tm.tileSize} onChange={v => setProp(comp, 'tileSize', Math.max(1, v))} />
+                    <div className={rowCls}>
+                      <span className={labelCls}>Sütun × satır</span>
+                      <div className="flex items-center gap-1">
+                        <input type="number" defaultValue={tm.cols} key={`c${tm.cols}`} onBlur={e => resizeTilemap(obj.id, Number(e.target.value), tm.rows)} aria-label="Sütun" className={`${fieldCls} tabular-nums`} />
+                        <X size={12} className="text-text-muted flex-shrink-0" />
+                        <input type="number" defaultValue={tm.rows} key={`r${tm.rows}`} onBlur={e => resizeTilemap(obj.id, tm.cols, Number(e.target.value))} aria-label="Satır" className={`${fieldCls} tabular-nums`} />
+                      </div>
+                    </div>
+                    <ToggleInput label="Katı" value={tm.solid} onChange={v => setProp(comp, 'solid', v)} />
+                    <TextInput label="Tek yönlü karolar" value={(tm.oneWayTiles || []).join(',')} placeholder="4,5"
+                      onChange={v => setProp(comp, 'oneWayTiles', v.split(',').map(s => parseInt(s, 10)).filter(n => !isNaN(n)))} />
+                    <TextInput label="Dekor karolar" value={(tm.decorTiles || []).join(',')} placeholder="6,7"
+                      onChange={v => setProp(comp, 'decorTiles', v.split(',').map(s => parseInt(s, 10)).filter(n => !isNaN(n)))} />
+                    <TilePalette tileset={tileset} brush={tileBrush} onPick={setTileBrush} />
+                    <button type="button" onClick={() => { if (confirm('Tüm karolar silinsin mi?')) setProp(comp, 'data', new Array(tm.cols * tm.rows).fill(0)); }}
+                      className="text-[12px] text-error/80 hover:text-error cursor-pointer self-start">Haritayı temizle</button>
+                  </>
+                );
+              })()}
+            </Foldout>
+          );
+        })}
+
+        {/* Scriptler */}
+        <div className="border-b border-border">
+          <div className="h-[32px] flex items-center gap-2 px-3">
+            <FileCode2 size={14} className="text-gold" />
+            <span className="text-[12px] font-semibold text-text-primary">Scriptler</span>
+            <span className="text-[11px] text-text-muted">{obj.scriptBindings.length}</span>
+          </div>
+          <div className="px-3 pb-3 flex flex-col gap-2">
+            {obj.scriptBindings.map(binding => {
+              const asset = project?.assets[binding.scriptId];
+              const scriptProps = allScriptProps(asset);
+              const ScriptIcon = binding.scriptType === 'js' ? FileCode2 : Workflow;
+              return (
+                <div key={binding.scriptId} className="rounded-md bg-surface/60 border border-border group">
+                  <div className="h-8 flex items-center gap-2 px-2">
+                    <ScriptIcon size={14} className={binding.scriptType === 'js' ? 'text-gold' : 'text-[#a99bff]'} />
+                    <button type="button" onClick={() => openScript(binding.scriptId)} title="Kodu aç"
+                      className="flex-1 text-left text-[12px] text-text-primary hover:text-accent cursor-pointer truncate">
+                      {asset?.name || 'Bilinmeyen script'}
+                    </button>
+                    <button type="button" onClick={() => detachScript(obj.id, binding.scriptId)} aria-label="Scripti kaldır" title="Scripti kaldır"
+                      className="w-6 h-6 rounded-md flex items-center justify-center text-text-muted opacity-0 group-hover:opacity-100 hover:text-error hover:bg-error/10 cursor-pointer">
+                      <X size={13} />
+                    </button>
+                  </div>
+                  {scriptProps.length > 0 && (
+                    <div className="flex flex-col gap-1.5 px-2 pb-2 pt-1 border-t border-border">
+                      {scriptProps.map(prop => (
+                        <PropertyInput key={prop.name}
+                          prop={{ ...prop, label: prop.label?.split(' — ')[0] || prop.name }}
+                          value={binding.properties?.[prop.name] ?? prop.defaultValue}
+                          onChange={(v) => updateComponentProperty(obj.id, `Script:${binding.scriptId}`, prop.name, v)} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            <div className="relative">
+              <button type="button" onClick={() => setShowScriptPicker(!showScriptPicker)}
+                className="w-full h-7 rounded-md bg-surface hover:bg-surface-hover text-[12px] text-text-secondary hover:text-text-primary cursor-pointer flex items-center justify-center gap-1.5">
+                <Plus size={13} /> Script bağla
+              </button>
+              {showScriptPicker && (
+                <div className="mt-1 bg-panel-header border border-border-light/70 rounded-lg p-1 flex flex-col max-h-64 overflow-y-auto shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+                  {availableScripts.length === 0 && <div className="text-[12px] text-text-muted px-2 py-1.5">Projede script yok. Proje panelinden yeni bir JS dosyası oluştur.</div>}
+                  {availableScripts.map(asset => {
+                    const isBound = obj.scriptBindings.some(b => b.scriptId === asset.id);
+                    const AIcon = asset.type === 'js' ? FileCode2 : Workflow;
+                    return (
+                      <button type="button" key={asset.id} disabled={isBound}
+                        onClick={() => { attachScript(obj.id, asset.id, asset.type as 'js' | 'nimble'); setShowScriptPicker(false); }}
+                        className="flex items-center gap-2 px-2 h-7 rounded-md text-[12px] text-left text-text-secondary enabled:hover:bg-accent enabled:hover:text-white disabled:text-text-muted cursor-pointer disabled:cursor-default">
+                        <AIcon size={13} />
+                        <span className="truncate">{asset.name}</span>
+                        {isBound && <span className="text-[11px] ml-auto">bağlı</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Bileşen ekle */}
+        <div className="p-3">
+          <button type="button" onClick={() => setShowComponentPicker(!showComponentPicker)}
+            className="w-full h-8 rounded-md bg-accent/15 hover:bg-accent/25 text-[12px] font-medium text-accent-hover cursor-pointer flex items-center justify-center gap-1.5">
+            <Plus size={14} /> Bileşen ekle
+          </button>
+          {showComponentPicker && (
+            <div className="mt-1 bg-panel-header border border-border-light/70 rounded-lg p-1 flex flex-col shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+              {missingComponents.length === 0 && <div className="text-[12px] text-text-muted px-2 py-1.5">Bütün bileşenler zaten ekli</div>}
+              {missingComponents.map(c => {
+                const meta = COMPONENT_META[c.type] ?? { label: c.label, icon: Box, tint: '#9b98b3' };
+                const CIcon = meta.icon;
+                return (
+                  <button type="button" key={c.type} onClick={() => { addComponent(obj.id, c.type); setShowComponentPicker(false); }}
+                    className="flex items-center gap-2 px-2 py-1.5 rounded-md text-left hover:bg-surface-hover cursor-pointer">
+                    <CIcon size={14} style={{ color: meta.tint }} className="flex-shrink-0" />
+                    <span className="flex flex-col min-w-0">
+                      <span className="text-[12px] text-text-primary">{meta.label}</span>
+                      <span className="text-[11px] text-text-muted truncate">{c.desc}</span>
                     </span>
-                    <span className="truncate">{asset.name}</span>
-                    {isBound && <span className="text-[9px] text-text-muted ml-auto">bağlı</span>}
                   </button>
                 );
               })}

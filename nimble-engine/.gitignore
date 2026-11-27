@@ -39,3 +39,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Monaco kopyası (npm run copy:monaco / predev / prebuild üretir)
+/public/monaco
+
+# Masaüstü paketi (desktop/prepare.mjs ve electron-builder çıktıları)
+/desktop/node_modules
+/desktop/server
+/desktop/build
+/desktop/release
+/desktop/dist-build

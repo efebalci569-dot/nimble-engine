@@ -14,6 +14,10 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Paketlenmiş runtime (npm run build:runtime çıktısı)
     "public/runtime/**",
+    // Kendi sunucumuzdan servis edilen Monaco kopyası (npm run copy:monaco)
+    "public/monaco/**",
+    // Masaüstü paketi (Electron) ve onun kopyaladığı sunucu çıktısı
+    "desktop/**",
   ]),
 ]);
 

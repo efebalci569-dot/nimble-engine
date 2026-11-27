@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from '@/lib/store/editor-store';
 import { NIMBLE_PALETTE, imageDataToPixelSprite, parseSpriteContent } from '@/lib/engine/assets';
 import { Section, ToolButton, inputCls, btnPrimary, btnSecondary } from './ui';
+import { checkFileSize } from '@/lib/security/project-validate';
 
 type Tool = 'brush' | 'eraser' | 'line' | 'rect' | 'ellipse' | 'fill' | 'picker';
 interface Layer { id: number; name: string; visible: boolean; opacity: number; canvas: HTMLCanvasElement }
@@ -306,6 +307,8 @@ export default function PaintStudio() {
     input.onchange = () => {
       const f = input.files?.[0];
       if (!f) return;
+      const tooBig = checkFileSize(f, 'image');
+      if (tooBig) { alert(tooBig); return; }
       const url = URL.createObjectURL(f);
       const img = new Image();
       img.onload = () => {

@@ -1,24 +1,23 @@
 'use client';
 
+// ══════════════════════════════════════════════════════════════
+//  Blueprint editörü — düğüm tabanlı görsel scriptleme.
+//  Beyaz üçgen pinler akışı (ne zaman), turkuaz yuvarlak pinler veriyi (ne ile) taşır.
+//  Sağ tık: imlecin olduğu yere blok ekle.
+// ══════════════════════════════════════════════════════════════
 import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import {
-  ReactFlow,
-  Controls,
-  Background,
-  BackgroundVariant,
-  MiniMap,
-  useNodesState,
-  useEdgesState,
-  addEdge,
-  Handle,
-  Position,
-  Panel,
-  type Node,
-  type Connection,
-  type NodeProps,
+  ReactFlow, ReactFlowProvider, Controls, Background, BackgroundVariant, MiniMap,
+  useNodesState, useEdgesState, addEdge, Handle, Position, useReactFlow,
+  type Node, type Edge, type Connection, type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useEditorStore } from '@/lib/store/editor-store';
+import {
+  Zap, GitBranch, Play, ToggleLeft, Calculator, Variable, SquareFunction, Plus, Hammer, Trash2, Search, Workflow, MousePointerClick, Check,
+  type LucideIcon,
+} from 'lucide-react';
+import { Button, Empty } from '@/components/ui/kit';
 
 type BlockCategory = 'flow' | 'event' | 'action' | 'logic' | 'math' | 'variable' | 'function';
 
@@ -32,15 +31,19 @@ interface BlockData extends Record<string, unknown> {
   color?: string;
 }
 
-const CATEGORY_META: Record<BlockCategory, { label: string; color: string; headerBg: string }> = {
-  flow:     { label: 'Akış',       color: '#a855f7', headerBg: '#7c3aed' },
-  event:    { label: 'Olay',       color: '#a855f7', headerBg: '#6d28d9' },
-  action:   { label: 'Aksiyon',    color: '#3b82f6', headerBg: '#2563eb' },
-  logic:    { label: 'Mantık',     color: '#22c55e', headerBg: '#16a34a' },
-  math:     { label: 'Matematik',  color: '#f59e0b', headerBg: '#d97706' },
-  variable: { label: 'Değişken',   color: '#ef4444', headerBg: '#dc2626' },
-  function: { label: 'Fonksiyon',  color: '#06b6d4', headerBg: '#0891b2' },
+const CATEGORY_META: Record<BlockCategory, { label: string; color: string; icon: LucideIcon }> = {
+  event:    { label: 'Olaylar',     color: '#c7404f', icon: Zap },
+  flow:     { label: 'Akış',        color: '#5b6078', icon: GitBranch },
+  action:   { label: 'Eylemler',    color: '#3567d6', icon: Play },
+  logic:    { label: 'Mantık',      color: '#2f8f5b', icon: ToggleLeft },
+  math:     { label: 'Matematik',   color: '#23868a', icon: Calculator },
+  variable: { label: 'Değişkenler', color: '#8a4fd1', icon: Variable },
+  function: { label: 'Fonksiyonlar', color: '#b07a1f', icon: SquareFunction },
 };
+const CATEGORY_ORDER: BlockCategory[] = ['event', 'flow', 'action', 'logic', 'math', 'variable', 'function'];
+
+const EXEC_COLOR = '#ecebf4';
+const DATA_COLOR = '#5ad1e8';
 
 const BLOCK_LIBRARY: {
   id: string; label: string; category: BlockCategory; description: string;
@@ -100,71 +103,75 @@ const BLOCK_LIBRARY: {
   { id: 'return',         label: 'Dön',                category: 'function',  description: 'Fonksiyonu sonlandır', inputs: [{ name: '', type: 'flow' }, { name: 'değer', type: 'data' }], outputs: [] },
 ];
 
-function BlueprintNode({ data, selected }: NodeProps<Node<BlockData>>) {
+
+function BlueprintNode({ id, data }: NodeProps<Node<BlockData>>) {
   const bd = data as unknown as BlockData;
-  const cat = CATEGORY_META[bd.category];
+  const cat = CATEGORY_META[bd.category] ?? CATEGORY_META.action;
+  const Icon = cat.icon;
+  const { updateNodeData } = useReactFlow();
   const inputs = bd.inputs || [];
   const outputs = bd.outputs || [];
   const config = bd.config || {};
+  const rows = Math.max(inputs.length, outputs.length);
+  // Girişlere bağlı olmayan ayarlar (ör. süre, isim) düğümün altında düzenlenir
+  const inputKeys = new Set(inputs.map(i => i.name));
+  const extraConfig = Object.keys(config).filter(k => !inputKeys.has(k));
+
+  const setConfig = (key: string, value: string) => updateNodeData(id, { config: { ...config, [key]: value } });
 
   return (
-    <div
-      className="rounded shadow-lg transition-shadow"
-      style={{
-        background: '#1a1a2e',
-        border: `1px solid ${selected ? '#ffffff' : cat.color + '80'}`,
-        boxShadow: selected ? `0 0 0 1px ${cat.color}, 0 0 16px ${cat.color}30` : '0 2px 8px rgba(0,0,0,0.4)',
-        minWidth: '180px',
-        maxWidth: '260px',
-      }}
-    >
-      <div
-        className="px-3 py-1.5 rounded-t text-[11px] font-bold text-white flex items-center gap-2"
-        style={{ background: cat.headerBg }}
-      >
-        <span className="text-[8px] opacity-60 font-mono">{cat.label.toUpperCase()}</span>
-        {bd.label}
+    <div className="rounded-[10px] min-w-[190px] max-w-[280px] shadow-[0_10px_28px_rgba(0,0,0,0.5)]"
+      style={{ background: 'rgba(28,27,38,0.96)', border: '1px solid #3a3850' }}>
+      <div className="h-8 px-2.5 rounded-t-[9px] flex items-center gap-2"
+        style={{ background: `linear-gradient(90deg, ${cat.color} 0%, ${cat.color}cc 100%)` }}>
+        <Icon size={13} strokeWidth={2.4} className="text-white/90" />
+        <span className="text-[12px] font-semibold text-white truncate">{bd.label}</span>
       </div>
-
-      <div className="px-0 py-1 flex flex-col">
-        {inputs.map((inp, i) => (
-          <div key={`in-${i}`} className="flex items-center min-h-[22px] relative">
-            <Handle
-              type="target"
-              position={Position.Left}
-              id={`input-${i}`}
-              className="!w-3 !h-3 !rounded-full !border-2 !border-white/40 hover:!border-white !-left-[7px]"
-              style={{ background: inp.type === 'flow' ? cat.color : '#555' }}
-            />
-            <div className="flex-1 flex items-center justify-between px-3">
-              <span className="text-[10px] text-text-secondary">{inp.name}</span>
-              {inp.configKey && config[inp.configKey] !== undefined && (
-                <span className="text-[9px] text-text-muted font-mono bg-surface px-1.5 py-0.5 rounded">{config[inp.configKey]}</span>
-              )}
+      <div className="py-1.5">
+        {Array.from({ length: rows }).map((_, r) => {
+          const inp = inputs[r];
+          const out = outputs[r];
+          return (
+            <div key={r} className="relative flex items-center justify-between gap-3 min-h-[26px]">
+              <div className="flex items-center gap-1.5 pl-3 min-w-0">
+                {inp && (
+                  <>
+                    <Handle type="target" position={Position.Left} id={`input-${inputs.indexOf(inp)}`}
+                      className={inp.type === 'flow' ? 'pin-exec' : 'pin-data'}
+                      style={inp.type === 'flow' ? { background: EXEC_COLOR, left: -6 } : { background: '#1c1b26', borderColor: DATA_COLOR, left: -6 }} />
+                    {inp.name && <span className="text-[11px] text-text-secondary whitespace-nowrap">{inp.name}</span>}
+                    {inp.type === 'data' && config[inp.name] !== undefined && (
+                      <input className="nodrag nopan w-16 h-5 bg-input border border-border rounded px-1.5 text-[11px] text-text-primary font-mono outline-none focus:border-accent"
+                        value={config[inp.name]} onChange={e => setConfig(inp.name, e.target.value)} aria-label={inp.name} />
+                    )}
+                  </>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 pr-3">
+                {out && (
+                  <>
+                    {out.name && <span className="text-[11px] text-text-secondary whitespace-nowrap">{out.name}</span>}
+                    <Handle type="source" position={Position.Right} id={`output-${outputs.indexOf(out)}`}
+                      className={out.type === 'flow' ? 'pin-exec' : 'pin-data'}
+                      style={out.type === 'flow' ? { background: EXEC_COLOR, right: -6 } : { background: '#1c1b26', borderColor: DATA_COLOR, right: -6 }} />
+                  </>
+                )}
+              </div>
             </div>
+          );
+        })}
+        {extraConfig.length > 0 && (
+          <div className="mt-1 mx-2 pt-1.5 border-t border-border flex flex-col gap-1">
+            {extraConfig.map(k => (
+              <label key={k} className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-text-muted">{k}</span>
+                <input className="nodrag nopan w-24 h-5 bg-input border border-border rounded px-1.5 text-[11px] text-text-primary font-mono outline-none focus:border-accent"
+                  value={config[k]} onChange={e => setConfig(k, e.target.value)} aria-label={k} />
+              </label>
+            ))}
           </div>
-        ))}
-
-        {inputs.length > 0 && outputs.length > 0 && (
-          <div className="mx-3 border-t border-white/5" />
         )}
-
-        {outputs.map((out, i) => (
-          <div key={`out-${i}`} className="flex items-center justify-end min-h-[22px] relative">
-            <div className="flex-1 flex items-center justify-end px-3">
-              <span className="text-[10px] text-text-secondary">{out.name}</span>
-            </div>
-            <Handle
-              type="source"
-              position={Position.Right}
-              id={`output-${i}`}
-              className="!w-3 !h-3 !rounded-full !border-2 !border-white/40 hover:!border-white !-right-[7px]"
-              style={{ background: out.type === 'flow' ? cat.color : '#555' }}
-            />
-          </div>
-        ))}
-
-        {inputs.length === 0 && outputs.length === 0 && <div className="h-1" />}
+        {rows === 0 && extraConfig.length === 0 && <div className="h-1" />}
       </div>
     </div>
   );
@@ -172,19 +179,71 @@ function BlueprintNode({ data, selected }: NodeProps<Node<BlockData>>) {
 
 const nodeTypes = { blueprint: BlueprintNode };
 
-export default function BlockEditor() {
+function edgeStyle(isFlow: boolean) {
+  return { stroke: isFlow ? EXEC_COLOR : DATA_COLOR, strokeWidth: isFlow ? 2.5 : 2, opacity: isFlow ? 0.9 : 0.85 };
+}
+
+type Template = typeof BLOCK_LIBRARY[number];
+
+function Palette({ at, onPick, onClose }: { at: { x: number; y: number }; onPick: (t: Template) => void; onClose: () => void }) {
+  const [q, setQ] = useState('');
+  const list = useMemo(() => {
+    const s = q.trim().toLocaleLowerCase('tr');
+    return BLOCK_LIBRARY.filter(b => !s || b.label.toLocaleLowerCase('tr').includes(s) || b.description.toLocaleLowerCase('tr').includes(s));
+  }, [q]);
+  return (
+    <div className="absolute z-30 w-72 bg-panel-header border border-border-light/70 rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.55)] flex flex-col max-h-[420px]"
+      style={{ left: at.x, top: at.y }} onMouseDown={e => e.stopPropagation()} onContextMenu={e => e.preventDefault()}>
+      <div className="p-2 border-b border-border">
+        <div className="relative">
+          <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Blok ara" aria-label="Blok ara"
+            onKeyDown={e => { if (e.key === 'Escape') onClose(); if (e.key === 'Enter' && list[0]) onPick(list[0]); }}
+            className="w-full h-7 bg-input border border-border rounded-md pl-7 pr-2 text-[12px] text-text-primary outline-none focus:border-accent" />
+        </div>
+      </div>
+      <div className="overflow-y-auto p-1">
+        {list.length === 0 && <div className="text-[12px] text-text-muted text-center py-6">“{q}” ile eşleşen blok yok</div>}
+        {CATEGORY_ORDER.map(c => {
+          const items = list.filter(b => b.category === c);
+          if (!items.length) return null;
+          const meta = CATEGORY_META[c];
+          const CIcon = meta.icon;
+          return (
+            <div key={c} className="mb-1">
+              <div className="flex items-center gap-1.5 px-2 pt-2 pb-1 text-[11px] text-text-muted">
+                <CIcon size={12} style={{ color: meta.color }} /> {meta.label}
+              </div>
+              {items.map(t => (
+                <button type="button" key={t.id} onClick={() => onPick(t)}
+                  className="w-full flex items-center gap-2 px-2 h-8 rounded-md text-left hover:bg-accent group cursor-pointer">
+                  <span className="w-1 h-4 rounded-full flex-shrink-0" style={{ background: meta.color }} />
+                  <span className="text-[12px] text-text-primary group-hover:text-white truncate">{t.label}</span>
+                  <span className="ml-auto text-[11px] text-text-muted group-hover:text-white/70 truncate max-w-[45%]">{t.description}</span>
+                </button>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function BlueprintCanvas() {
   const {
     activeBlockNodes, activeBlockEdges, setBlockNodes, setBlockEdges,
     activeScriptId, activeScriptName, addConsoleMessage,
     project, saveBlockGraphToAsset,
   } = useEditorStore();
+  const { screenToFlowPosition } = useReactFlow();
+  const wrapRef = useRef<HTMLDivElement>(null);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(activeBlockNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(activeBlockEdges);
-  const [showPalette, setShowPalette] = useState(false);
-  const [paletteSearch, setPaletteSearch] = useState('');
-  const [paletteCategory, setPaletteCategory] = useState<BlockCategory | 'all'>('all');
+  const [palette, setPalette] = useState<{ x: number; y: number; flow: { x: number; y: number } } | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [compiledAt, setCompiledAt] = useState<number | null>(null);
   const lastScriptIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -195,54 +254,60 @@ export default function BlockEditor() {
     }
   }, [activeScriptId, activeBlockNodes, activeBlockEdges, setNodes, setEdges]);
 
-  useEffect(() => {
-    if (activeScriptId) {
-      setBlockNodes(nodes);
-    }
-  }, [nodes, activeScriptId, setBlockNodes]);
+  useEffect(() => { if (activeScriptId) setBlockNodes(nodes); }, [nodes, activeScriptId, setBlockNodes]);
+  useEffect(() => { if (activeScriptId) setBlockEdges(edges); }, [edges, activeScriptId, setBlockEdges]);
 
-  useEffect(() => {
-    if (activeScriptId) {
-      setBlockEdges(edges);
-    }
-  }, [edges, activeScriptId, setBlockEdges]);
+  const isFlowHandle = useCallback((nodeId: string | null, handle: string | null | undefined) => {
+    const n = nodes.find(x => x.id === nodeId);
+    if (!n || !handle) return false;
+    const d = n.data as unknown as BlockData;
+    const idx = Number(handle.split('-')[1]);
+    return (handle.startsWith('output') ? d.outputs[idx] : d.inputs[idx])?.type === 'flow';
+  }, [nodes]);
 
-  const onConnect = useCallback(
-    (connection: Connection) => {
-      setEdges((eds) => addEdge({
-        ...connection,
-        type: 'smoothstep',
-        animated: true,
-        style: { stroke: '#7c3aed', strokeWidth: 2 },
-      }, eds));
-    },
-    [setEdges],
-  );
+  const onConnect = useCallback((connection: Connection) => {
+    const flow = isFlowHandle(connection.source, connection.sourceHandle);
+    setEdges(eds => addEdge({ ...connection, type: 'default', animated: false, style: edgeStyle(flow) }, eds));
+  }, [setEdges, isFlowHandle]);
 
-  const addBlock = useCallback((template: typeof BLOCK_LIBRARY[0]) => {
+  // Akış pini yalnızca akış pinine, veri pini yalnızca veri pinine bağlanır
+  const isValidConnection = useCallback((c: Connection | Edge) =>
+    c.source !== c.target && isFlowHandle(c.source, c.sourceHandle) === isFlowHandle(c.target, c.targetHandle), [isFlowHandle]);
+
+  // Eski projelerdeki kesikli/animasyonlu bağlantıları yeni görünüme çevir
+  const styledEdges = useMemo(() => edges.map(e => ({ ...e, type: 'default', animated: false, style: edgeStyle(isFlowHandle(e.source, e.sourceHandle)) })), [edges, isFlowHandle]);
+
+  const addBlock = useCallback((template: Template, pos?: { x: number; y: number }) => {
+    const position = pos ?? (() => {
+      const r = wrapRef.current?.getBoundingClientRect();
+      return screenToFlowPosition({ x: (r?.left ?? 0) + (r?.width ?? 600) / 2 - 90, y: (r?.top ?? 0) + (r?.height ?? 400) / 2 - 40 });
+    })();
     const newNode: Node = {
       id: crypto.randomUUID(),
       type: 'blueprint',
-      position: { x: 250 + Math.random() * 400, y: 100 + Math.random() * 300 },
+      position,
       data: {
-        label: template.label,
-        category: template.category,
-        description: template.description,
-        inputs: template.inputs.map(i => ({ ...i })),
-        outputs: template.outputs.map(o => ({ ...o })),
+        label: template.label, category: template.category, description: template.description,
+        inputs: template.inputs.map(i => ({ ...i })), outputs: template.outputs.map(o => ({ ...o })),
         config: template.config ? { ...template.config } : {},
       } as unknown as BlockData,
     };
     setNodes(nds => [...nds, newNode]);
-    setShowPalette(false);
-  }, [setNodes]);
+    setPalette(null);
+    setCompiledAt(null);
+  }, [setNodes, screenToFlowPosition]);
+
+  const openPaletteAt = (clientX: number, clientY: number) => {
+    const r = wrapRef.current?.getBoundingClientRect();
+    if (!r) return;
+    setPalette({ x: Math.min(clientX - r.left, r.width - 296), y: Math.min(clientY - r.top, r.height - 300), flow: screenToFlowPosition({ x: clientX, y: clientY }) });
+  };
 
   const deleteSelected = useCallback(() => {
-    if (selectedNodeId) {
-      setNodes(nds => nds.filter(n => n.id !== selectedNodeId));
-      setEdges(eds => eds.filter(e => e.source !== selectedNodeId && e.target !== selectedNodeId));
-      setSelectedNodeId(null);
-    }
+    if (!selectedNodeId) return;
+    setNodes(nds => nds.filter(n => n.id !== selectedNodeId));
+    setEdges(eds => eds.filter(e => e.source !== selectedNodeId && e.target !== selectedNodeId));
+    setSelectedNodeId(null);
   }, [selectedNodeId, setNodes, setEdges]);
 
   const compileAndRun = useCallback(() => {
@@ -305,181 +370,109 @@ export default function BlockEditor() {
     addConsoleMessage('log', `Blok grafik derlendi — ${nodes.length} blok, ${edges.length} bağlantı`);
   }, [nodes, edges, addConsoleMessage, saveBlockGraphToAsset]);
 
-  const filteredBlocks = useMemo(() => {
-    return BLOCK_LIBRARY.filter(b => {
-      if (paletteCategory !== 'all' && b.category !== paletteCategory) return false;
-      if (paletteSearch) {
-        const s = paletteSearch.toLowerCase();
-        return b.label.toLowerCase().includes(s) || b.description.toLowerCase().includes(s);
-      }
-      return true;
-    });
-  }, [paletteCategory, paletteSearch]);
+
+  const compile = () => { compileAndRun(); setCompiledAt(Date.now()); };
 
   const selectedNode = selectedNodeId ? nodes.find(n => n.id === selectedNodeId) : null;
   const selectedData = selectedNode ? (selectedNode.data as unknown as BlockData) : null;
-
   const asset = project?.assets[activeScriptId || ''];
   const isNimbleFile = asset?.type === 'nimble';
 
+  if (!isNimbleFile && !activeScriptId) {
+    return <Empty icon={Workflow} title="Açık bir Blueprint yok" text="Proje panelinde bir .nimble dosyasına çift tıkla ya da sağ tıklayıp yeni bir Blueprint oluştur." />;
+  }
+
   return (
-    <div className="h-full w-full relative">
-      {!isNimbleFile && !activeScriptId ? (
-        <div className="h-full flex flex-col items-center justify-center gap-3 text-text-muted">
-          <div className="text-[32px] opacity-30">⊡</div>
-          <div className="text-[12px]">Bir .nimble dosyası açın veya yeni oluşturun</div>
+    <div ref={wrapRef} className="h-full w-full relative bp-canvas" style={{ background: '#15141d' }}
+      onContextMenu={e => { e.preventDefault(); openPaletteAt(e.clientX, e.clientY); }}>
+      <ReactFlow
+        nodes={nodes}
+        edges={styledEdges}
+        onNodesChange={c => { onNodesChange(c); if (c.some(x => x.type !== 'select' && x.type !== 'dimensions')) setCompiledAt(null); }}
+        onEdgesChange={c => { onEdgesChange(c); setCompiledAt(null); }}
+        onConnect={c => { onConnect(c); setCompiledAt(null); }}
+        isValidConnection={isValidConnection}
+        onNodeClick={(_, node) => setSelectedNodeId(node.id)}
+        onPaneClick={() => { setSelectedNodeId(null); setPalette(null); }}
+        nodeTypes={nodeTypes}
+        fitView
+        fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
+        minZoom={0.2}
+        defaultEdgeOptions={{ type: 'default' }}
+        connectionLineStyle={{ stroke: EXEC_COLOR, strokeWidth: 2, opacity: 0.6 }}
+        deleteKeyCode={['Delete', 'Backspace']}
+        proOptions={{ hideAttribution: true }}
+      >
+        <Background id="bp-minor" variant={BackgroundVariant.Lines} gap={16} lineWidth={1} color="rgba(255,255,255,0.028)" />
+        <Background id="bp-major" variant={BackgroundVariant.Lines} gap={128} lineWidth={1} color="rgba(255,255,255,0.07)" />
+        <Controls position="bottom-left" showInteractive={false} />
+        <MiniMap position="bottom-right" pannable zoomable
+          nodeColor={n => CATEGORY_META[(n.data as unknown as BlockData).category]?.color || '#666'}
+          nodeBorderRadius={4} maskColor="rgba(10,9,15,0.65)" />
+      </ReactFlow>
+
+      {/* Üst araç çubuğu */}
+      <div className="absolute top-3 left-3 right-3 flex items-center gap-2 z-10 pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-1 p-1 rounded-lg bg-panel/95 border border-border shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
+          <Button size="sm" icon={Plus} variant="ghost" onClick={() => { const r = wrapRef.current?.getBoundingClientRect(); if (r) openPaletteAt(r.left + 16, r.top + 52); }}>Blok ekle</Button>
+          <Button size="sm" icon={compiledAt ? Check : Hammer} variant={compiledAt ? 'ghost' : 'primary'} onClick={compile}
+            title="Blueprint'i oyunun çalıştıracağı koda dönüştür">
+            {compiledAt ? 'Derlendi' : 'Derle'}
+          </Button>
+          {selectedNodeId && <Button size="sm" icon={Trash2} variant="danger" onClick={deleteSelected}>Sil</Button>}
         </div>
-      ) : (
-        <>
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            onNodeClick={(_, node) => setSelectedNodeId(node.id)}
-            onPaneClick={() => setSelectedNodeId(null)}
-            nodeTypes={nodeTypes}
-            fitView
-            className="bg-[#0a0a14]"
-            defaultEdgeOptions={{ type: 'smoothstep', animated: true }}
-            deleteKeyCode={['Delete', 'Backspace']}
-          >
-            <Controls className="!bg-panel !border-border !rounded !shadow-lg" position="bottom-left" />
-            <MiniMap
-              className="!bg-panel !border-border !rounded"
-              nodeColor={(n) => {
-                const d = n.data as unknown as BlockData;
-                return CATEGORY_META[d.category]?.color || '#666';
-              }}
-              maskColor="rgba(0,0,0,0.7)"
-              position="bottom-right"
-            />
-            <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="rgba(255,255,255,0.03)" />
+        <div className="ml-auto flex items-center gap-1.5 text-[12px] text-text-muted bg-panel/80 rounded-md px-2 h-7">
+          <MousePointerClick size={13} /> Sağ tık: blok ekle
+        </div>
+      </div>
 
-            <Panel position="top-left">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] text-accent font-mono font-bold px-2">{activeScriptName}</span>
-              </div>
-            </Panel>
-          </ReactFlow>
+      {palette && <Palette at={palette} onPick={t => addBlock(t, palette.flow)} onClose={() => setPalette(null)} />}
 
-          <div className="absolute top-3 left-3 flex gap-1.5 z-10">
-            <button
-              onClick={() => setShowPalette(!showPalette)}
-              className="h-8 px-3 rounded bg-panel border border-border text-[11px] text-text-secondary
-                         hover:bg-surface-hover hover:text-text-primary cursor-pointer transition-colors flex items-center gap-1.5 shadow-lg"
-            >
-              <span className="text-accent font-bold">+</span> Blok Ekle
-            </button>
-            <button
-              onClick={compileAndRun}
-              className="h-8 px-3 rounded border text-[11px] cursor-pointer transition-colors flex items-center gap-1.5 shadow-lg"
-              style={{ background: CATEGORY_META.event.headerBg + '30', borderColor: CATEGORY_META.event.color, color: CATEGORY_META.event.color }}
-            >
-              ⚡ Derle
-            </button>
-            {selectedNodeId && (
-              <button
-                onClick={deleteSelected}
-                className="h-8 px-3 rounded bg-error/20 border border-error/50 text-[11px] text-error
-                           hover:bg-error/30 cursor-pointer transition-colors flex items-center gap-1.5 shadow-lg"
-              >
-                ✕ Sil
-              </button>
-            )}
+      {selectedData && (
+        <aside className="absolute top-14 right-3 w-64 bg-panel-header border border-border-light/70 rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.5)] z-20 overflow-hidden"
+          onContextMenu={e => e.stopPropagation()}>
+          <div className="h-9 px-3 flex items-center gap-2" style={{ background: CATEGORY_META[selectedData.category]?.color }}>
+            <span className="text-[12px] font-semibold text-white truncate">{selectedData.label}</span>
+            <span className="ml-auto text-[11px] text-white/75">{CATEGORY_META[selectedData.category]?.label}</span>
           </div>
+          <div className="p-3 flex flex-col gap-2">
+            <p className="text-[12px] text-text-secondary m-0">{selectedData.description}</p>
+            {selectedData.config && Object.entries(selectedData.config).map(([key, value]) => (
+              <label key={key} className="flex flex-col gap-1">
+                <span className="text-[11px] text-text-muted">{key}</span>
+                <input type="text" value={value}
+                  onChange={e => {
+                    setNodes(nodes.map(n => {
+                      if (n.id !== selectedNodeId) return n;
+                      const d = n.data as unknown as BlockData;
+                      return { ...n, data: { ...d, config: { ...d.config, [key]: e.target.value } } as unknown as BlockData };
+                    }));
+                    setCompiledAt(null);
+                  }}
+                  className="w-full h-[26px] bg-input border border-border rounded-md px-2 text-[12px] text-text-primary font-mono outline-none focus:border-accent" />
+              </label>
+            ))}
+          </div>
+        </aside>
+      )}
 
-          {showPalette && (
-            <div className="absolute top-12 left-3 w-80 bg-panel border border-border rounded-lg shadow-2xl z-20 flex flex-col max-h-[500px]">
-              <div className="p-2 border-b border-border">
-                <input
-                  type="text"
-                  value={paletteSearch}
-                  onChange={e => setPaletteSearch(e.target.value)}
-                  placeholder="Blok ara..."
-                  className="w-full h-7 bg-input border border-border rounded px-2.5 text-[11px] text-text-primary outline-none focus:border-accent"
-                  autoFocus
-                />
-              </div>
-              <div className="flex items-center gap-1 p-2 border-b border-border overflow-x-auto flex-shrink-0">
-                {(['all', 'event', 'flow', 'action', 'logic', 'math', 'variable', 'function'] as const).map(cat => (
-                  <button
-                    key={cat}
-                    onClick={() => setPaletteCategory(cat)}
-                    className={`px-2 py-0.5 rounded text-[10px] cursor-pointer transition-colors whitespace-nowrap ${
-                      paletteCategory === cat
-                        ? 'text-white'
-                        : 'bg-surface text-text-muted hover:text-text-secondary'
-                    }`}
-                    style={paletteCategory === cat ? { background: cat === 'all' ? '#555' : CATEGORY_META[cat].headerBg } : undefined}
-                  >
-                    {cat === 'all' ? 'Tümü' : CATEGORY_META[cat].label}
-                  </button>
-                ))}
-              </div>
-              <div className="overflow-y-auto p-1.5 flex flex-col gap-0.5">
-                {filteredBlocks.length === 0 && (
-                  <div className="text-[11px] text-text-muted text-center py-4">Sonuç bulunamadı</div>
-                )}
-                {filteredBlocks.map((template) => {
-                  const cat = CATEGORY_META[template.category];
-                  return (
-                    <button
-                      key={template.id}
-                      onClick={() => addBlock(template)}
-                      className="flex items-center gap-2.5 p-2 rounded text-left hover:bg-surface-hover cursor-pointer transition-colors group"
-                    >
-                      <div className="w-2 h-6 rounded-sm flex-shrink-0" style={{ background: cat.color }} />
-                      <div className="flex flex-col min-w-0">
-                        <span className="text-[11px] text-text-primary truncate group-hover:text-white">{template.label}</span>
-                        <span className="text-[9px] text-text-muted truncate">{template.description}</span>
-                      </div>
-                      <span className="ml-auto text-[8px] px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity"
-                        style={{ background: cat.color + '30', color: cat.color }}>
-                        {cat.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {selectedData && (
-            <div className="absolute top-3 right-3 w-60 bg-panel border border-border rounded-lg shadow-2xl z-20">
-              <div className="px-3 py-2 border-b border-border flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full" style={{ background: CATEGORY_META[selectedData.category].color }} />
-                <span className="text-[11px] font-bold text-text-primary">{selectedData.label}</span>
-              </div>
-              <div className="p-3 flex flex-col gap-2">
-                <div className="text-[10px] text-text-muted">{selectedData.description}</div>
-                {selectedData.config && Object.entries(selectedData.config).map(([key, value]) => (
-                  <div key={key} className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-text-secondary">{key}</span>
-                    <input
-                      type="text"
-                      value={value}
-                      onChange={(e) => {
-                        const newNodes = nodes.map(n => {
-                          if (n.id !== selectedNodeId) return n;
-                          const d = n.data as unknown as BlockData;
-                          return {
-                            ...n,
-                            data: { ...d, config: { ...d.config, [key]: e.target.value } } as unknown as BlockData,
-                          };
-                        });
-                        setNodes(newNodes);
-                      }}
-                      className="w-full h-6 bg-input border border-border rounded px-2 text-[10px] text-text-primary outline-none focus:border-accent"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </>
+      {nodes.length === 0 && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className="text-center">
+            <Workflow size={26} className="text-text-muted mx-auto mb-2" strokeWidth={1.5} />
+            <div className="text-[13px] text-text-secondary font-medium">{activeScriptName} boş</div>
+            <div className="text-[12px] text-text-muted mt-1">Sağ tıklayıp bir olay bloğuyla başla, ör. “Oyun Başladığında”.</div>
+          </div>
+        </div>
       )}
     </div>
+  );
+}
+
+export default function BlockEditor() {
+  return (
+    <ReactFlowProvider>
+      <BlueprintCanvas />
+    </ReactFlowProvider>
   );
 }

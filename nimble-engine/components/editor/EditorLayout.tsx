@@ -2,7 +2,8 @@
 
 import { useRef, useEffect, useCallback, useState } from 'react';
 import { useEditorStore } from '@/lib/store/editor-store';
-import { NimbleEngine, type ScriptProperty } from '@/lib/engine/core';
+import { type ScriptProperty } from '@/lib/engine/core';
+import { engine } from '@/lib/engine/instance';
 import { getSceneSettings } from '@/lib/engine/types';
 import { collectGlobalScripts } from '@/lib/engine/project-utils';
 import EditorToolbar from './EditorToolbar';
@@ -12,10 +13,10 @@ import BottomPanel from './BottomPanel';
 import FileExplorer from './FileExplorer';
 import StudioOverlay from '@/components/studio/StudioOverlay';
 import { useResizable } from '@/lib/hooks/use-resizable';
+import { MousePointer2, Hand, ZoomIn, Paintbrush, Clapperboard, type LucideIcon } from 'lucide-react';
+import { Panel, IconButton } from '@/components/ui/kit';
 
-export const engine = new NimbleEngine();
-// Hata ayıklama için tarayıcı konsolundan erişim: window.nimble
-if (typeof window !== 'undefined') (window as unknown as { nimble: NimbleEngine }).nimble = engine;
+export { engine };
 
 type ToolMode = 'select' | 'pan' | 'zoom' | 'tile';
 
@@ -29,10 +30,10 @@ export default function EditorLayout() {
     project, activeObjectId,
   } = useEditorStore();
 
-  const hierarchy = useResizable({ initial: 210, min: 140, max: 400, direction: 'horizontal' });
-  const inspector = useResizable({ initial: 260, min: 200, max: 520, direction: 'horizontal' });
-  const bottomPanel = useResizable({ initial: 240, min: 60, max: 600, direction: 'vertical' });
-  const projectBottom = useResizable({ initial: 280, min: 180, max: 600, direction: 'horizontal' });
+  const hierarchy = useResizable({ initial: 240, min: 160, max: 420, direction: 'horizontal' });
+  const inspector = useResizable({ initial: 290, min: 220, max: 560, direction: 'horizontal', invert: true });
+  const bottomPanel = useResizable({ initial: 270, min: 120, max: 640, direction: 'vertical', invert: true });
+  const projectBottom = useResizable({ initial: 380, min: 240, max: 760, direction: 'horizontal' });
 
   const [dragMode, setDragModeLocal] = useState<ToolMode>('select');
   const [fps, setFps] = useState(0);
@@ -220,71 +221,77 @@ export default function EditorLayout() {
     return () => window.removeEventListener('keydown', handler);
   }, []);
 
-  const cursorClass = isPlaying ? 'cursor-default' : dragMode === 'pan' ? 'cursor-grab' : dragMode === 'zoom' ? 'cursor-zoom-in' : dragMode === 'tile' ? 'cursor-cell' : 'cursor-crosshair';
-  const tools: { mode: ToolMode; icon: string; tip: string }[] = [
-    { mode: 'select', icon: '↖', tip: 'Seç / Taşı (Q) — Shift: ızgaraya yapış' },
-    { mode: 'pan', icon: '✥', tip: 'Kaydır (H)' },
-    { mode: 'zoom', icon: '⊕', tip: 'Yakınlaştır (Z)' },
-    { mode: 'tile', icon: '▦', tip: 'Tile Fırçası (B) — Tilemap seçili olmalı' },
+  const cursorClass = isPlaying ? 'cursor-default' : dragMode === 'pan' ? 'cursor-grab' : dragMode === 'zoom' ? 'cursor-zoom-in' : dragMode === 'tile' ? 'cursor-cell' : 'cursor-default';
+  const tools: { mode: ToolMode; icon: LucideIcon; tip: string }[] = [
+    { mode: 'select', icon: MousePointer2, tip: 'Seç ve taşı (Q). Shift ile ızgaraya yapışır' },
+    { mode: 'pan', icon: Hand, tip: 'Kaydır (H)' },
+    { mode: 'zoom', icon: ZoomIn, tip: 'Yakınlaştır (Z)' },
+    { mode: 'tile', icon: Paintbrush, tip: 'Karo fırçası (B). Önce bir Tilemap seç' },
   ];
+  const objectCount = activeScene?.objects ? Object.keys(activeScene.objects).length : 0;
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-background overflow-hidden select-none">
+    <div className={`h-screen w-screen flex flex-col overflow-hidden select-none ${isPlaying ? 'bg-[#221d16]' : 'bg-background'}`}>
       <StudioOverlay />
       <EditorToolbar />
-      <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex min-h-0 px-[5px] pb-[5px]">
         {panelVisibility.hierarchy && (
           <>
-            <div className="flex-shrink-0 bg-panel flex flex-col overflow-hidden" style={{ width: hierarchy.size }}>
+            <Panel style={{ width: hierarchy.size }} className="flex-shrink-0">
               <HierarchyPanel />
-            </div>
-            <div className="w-[3px] flex-shrink-0 bg-border hover:bg-accent cursor-col-resize active:bg-accent transition-colors" onMouseDown={hierarchy.onMouseDown} />
+            </Panel>
+            <div className="gutter-x" onMouseDown={hierarchy.onMouseDown} role="separator" aria-orientation="vertical" aria-label="Hiyerarşi genişliği" />
           </>
         )}
 
         <div ref={centerRef} className="flex-1 flex flex-col min-w-0">
-          <div className="flex-1 flex min-h-0">
-            <div className="flex-1 relative bg-[#0d0d0d] overflow-hidden">
+          <Panel className={`flex-1 relative ${isPlaying ? 'ring-2 ring-gold/80' : ''}`}>
+            <div className="h-[34px] flex items-center gap-3 px-3 border-b border-border flex-shrink-0 bg-panel">
+              <Clapperboard size={14} className="text-text-muted" />
+              <span className="text-[12px] font-semibold text-text-primary">{activeScene?.name || 'Sahne'}</span>
+              <span className="text-[11px] text-text-muted">{objectCount} nesne</span>
+              {isPlaying && (
+                <span className="flex items-center gap-1.5 text-[11px] text-gold">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-gold animate-pulse" />Oyun çalışıyor
+                  <span className="text-text-muted tabular-nums">{fps} FPS</span>
+                </span>
+              )}
+              <span className="ml-auto text-[11px] text-text-muted hidden xl:block">
+                {isPlaying ? 'Durdurmak için Esc veya F5' : 'Orta tuş kaydırır, Ctrl + tekerlek yakınlaştırır, F seçili nesneye odaklar'}
+              </span>
+            </div>
+            <div className="flex-1 relative bg-viewport overflow-hidden">
               <canvas ref={canvasRef} className={`w-full h-full ${cursorClass}`}
                 onClick={handleCanvasClick} onWheel={handleCanvasWheel} onMouseDown={handleCanvasMouseDown}
                 onContextMenu={e => { if (dragMode === 'tile') e.preventDefault(); }} />
-              <div className="absolute top-2 left-2 text-[10px] text-text-muted bg-black/60 backdrop-blur-sm px-2.5 py-1 rounded flex items-center gap-3">
-                <span className="text-text-secondary font-medium">{activeScene?.name || 'Sahne'}</span>
-                <span className="text-border">|</span>
-                <span>{activeScene?.objects ? Object.keys(activeScene.objects).length : 0} nesne</span>
-                {isPlaying && <><span className="text-border">|</span><span className="text-success flex items-center gap-1"><span className="inline-block w-1.5 h-1.5 rounded-full bg-success animate-pulse" />Çalışıyor</span><span className="font-mono text-text-secondary">{fps} FPS</span></>}
-              </div>
               {!isPlaying && (
-                <div className="absolute top-2 right-2 flex gap-1.5">
+                <div className="absolute top-2.5 left-2.5 flex flex-col gap-0.5 p-1 rounded-lg bg-panel/90 backdrop-blur border border-border shadow-[0_6px_18px_rgba(0,0,0,0.35)]" role="toolbar" aria-label="Sahne araçları">
                   {tools.map(m => (
-                    <button key={m.mode} onClick={() => setDragModeLocal(m.mode)} title={m.tip}
-                      className={`w-7 h-7 rounded flex items-center justify-center text-[11px] transition-colors ${dragMode === m.mode ? 'bg-accent text-white' : 'bg-black/50 text-text-muted hover:text-text-primary'}`}>{m.icon}</button>
+                    <IconButton key={m.mode} icon={m.icon} label={m.tip} size="md" active={dragMode === m.mode} onClick={() => setDragModeLocal(m.mode)} />
                   ))}
                 </div>
               )}
               {!isPlaying && dragMode === 'tile' && !selectedHasTilemap && (
-                <div className="absolute top-11 right-2 text-[10px] text-warning bg-black/70 px-2 py-1 rounded">Boyamak için bir Tilemap nesnesi seçin</div>
+                <div className="absolute top-2.5 left-16 text-[12px] text-warning bg-panel/95 border border-warning/30 px-2.5 py-1.5 rounded-md">Boyamak için Hiyerarşi’den bir Tilemap nesnesi seç</div>
               )}
-              {activeScene && !isPlaying && <div className="absolute bottom-2 left-2 text-[9px] text-text-muted/50 bg-black/40 px-2 py-0.5 rounded font-mono">Sol: Seç/Taşı | Orta: Kaydır | Ctrl+Scroll: Yakınlaştır | F: Odakla | F5: Oyna</div>}
-              {isPlaying && <div className="absolute bottom-2 left-2 text-[9px] text-text-muted/60 bg-black/40 px-2 py-0.5 rounded font-mono">Esc / F5: Durdur</div>}
             </div>
-          </div>
+          </Panel>
 
           {panelVisibility.bottom && (
             <>
-              <div className="h-[3px] flex-shrink-0 bg-border hover:bg-accent active:bg-accent cursor-row-resize transition-colors" onMouseDown={bottomPanel.onMouseDown} />
-              <div className="flex-shrink-0 bg-panel overflow-hidden flex" style={{ height: bottomPanel.size }}>
+              <div className="gutter-y" onMouseDown={bottomPanel.onMouseDown} role="separator" aria-orientation="horizontal" aria-label="Alt panel yüksekliği" />
+              <div className="flex-shrink-0 flex min-h-0" style={{ height: bottomPanel.size }}>
                 {panelVisibility.project && (
                   <>
-                    <div className="h-full overflow-hidden" style={{ width: projectBottom.size }}>
+                    <Panel style={{ width: projectBottom.size }} className="flex-shrink-0">
                       <FileExplorer />
-                    </div>
-                    <div className="w-[3px] flex-shrink-0 bg-border hover:bg-accent active:bg-accent cursor-col-resize transition-colors" onMouseDown={projectBottom.onMouseDown} />
+                    </Panel>
+                    <div className="gutter-x" onMouseDown={projectBottom.onMouseDown} role="separator" aria-orientation="vertical" aria-label="Proje paneli genişliği" />
                   </>
                 )}
-                <div className="flex-1 min-w-0">
+                <Panel className="flex-1">
                   <BottomPanel />
-                </div>
+                </Panel>
               </div>
             </>
           )}
@@ -292,10 +299,10 @@ export default function EditorLayout() {
 
         {panelVisibility.inspector && (
           <>
-            <div className="w-[3px] flex-shrink-0 bg-border hover:bg-accent active:bg-accent cursor-col-resize transition-colors" onMouseDown={inspector.onMouseDown} />
-            <div className="flex-shrink-0 bg-panel flex flex-col overflow-hidden" style={{ width: inspector.size }}>
+            <div className="gutter-x" onMouseDown={inspector.onMouseDown} role="separator" aria-orientation="vertical" aria-label="Denetçi genişliği" />
+            <Panel style={{ width: inspector.size }} className="flex-shrink-0">
               <InspectorPanel />
-            </div>
+            </Panel>
           </>
         )}
       </div>

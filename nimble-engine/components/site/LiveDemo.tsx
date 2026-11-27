@@ -1,26 +1,26 @@
 'use client';
 
 // Sayfaya gömülü, Nimble runtime ile çalışan gerçek oyun.
-// Klavye yalnızca oyun odaktayken yakalanır; böylece sayfa kaydırma bozulmaz.
-import { useEffect, useRef, useState } from 'react';
-import { boot, type RuntimeHandle } from '@/lib/engine/runtime-player';
+// Güvenlik: oyun sandbox'lı bir iframe'de çalışır; bu sayede ana sayfanın CSP'si
+// eval'e hiç izin vermez. Klavye yalnızca oyun odaktayken oyuna gider.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import SandboxedGame, { type SandboxedGameHandle } from '@/components/sandbox/SandboxedGame';
 import { createTemplateProject } from '@/lib/engine/templates';
 
 const VW = 320, VH = 180;
 
 export default function LiveDemo() {
   const frameRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const handle = useRef<RuntimeHandle | null>(null);
+  const gameRef = useRef<SandboxedGameHandle>(null);
   const [scale, setScale] = useState(2);
   const [focused, setFocused] = useState(false);
+  const project = useMemo(() => createTemplateProject('platformer'), []);
 
   // Tam sayı ölçek: her oyun pikseli ekranda eşit kare olur
   useEffect(() => {
     const el = frameRef.current?.closest('section');
     if (!el) return;
     const fit = () => {
-      // Geniş ekranda sağ sütun (~%56), dar ekranda tüm genişlik
       const avail = (el.clientWidth >= 1000 ? el.clientWidth * 0.56 : el.clientWidth) - 20;
       setScale(Math.max(1, Math.min(4, Math.floor(avail / VW))));
     };
@@ -30,37 +30,36 @@ export default function LiveDemo() {
     return () => ro.disconnect();
   }, []);
 
+  // iframe odağını izle (odak iframe'e geçince üst pencere blur alır)
   useEffect(() => {
-    if (!canvasRef.current) return;
-    const project = createTemplateProject('platformer');
-    const h = boot(project, { canvas: canvasRef.current, onLog: () => {} });
-    h.engine.setInputEnabled(false);
-    handle.current = h;
-    return () => { h.stop(); handle.current = null; };
+    const check = () => setTimeout(() => setFocused(document.activeElement?.tagName === 'IFRAME' && !!frameRef.current?.contains(document.activeElement)), 0);
+    window.addEventListener('blur', check);
+    window.addEventListener('focus', check);
+    return () => { window.removeEventListener('blur', check); window.removeEventListener('focus', check); };
   }, []);
-
-  useEffect(() => { handle.current?.engine.resize(); }, [scale]);
 
   return (
     <figure className="m-0">
       <div
         ref={frameRef}
-        tabIndex={0}
-        role="application"
-        aria-label="Nimble ile yapılmış oynanabilir platformer demosu. Odaklayıp ok tuşları ve boşluk ile oynayın, çıkmak için Esc."
-        onFocus={() => { setFocused(true); handle.current?.engine.setInputEnabled(true); }}
-        onBlur={() => { setFocused(false); handle.current?.engine.setInputEnabled(false); }}
-        onKeyDown={e => { if (e.key === 'Escape') (e.currentTarget as HTMLDivElement).blur(); }}
-        className="demo-frame relative cursor-pointer outline-none"
+        className="demo-frame relative"
         style={{ width: VW * scale + 12, height: VH * scale + 12 }}
       >
         <div className="absolute inset-[6px]">
-          <canvas ref={canvasRef} className="block w-full h-full" style={{ imageRendering: 'pixelated' }} />
+          <SandboxedGame
+            ref={gameRef}
+            project={project}
+            title="Nimble ile yapılmış oynanabilir platformer demosu. Tıklayıp ok tuşları ve boşluk ile oynayın, çıkmak için Esc."
+            className="w-full h-full"
+            onEscape={() => { (document.activeElement as HTMLElement | null)?.blur(); window.focus(); setFocused(false); }}
+          />
         </div>
         {!focused && (
-          <div className="absolute inset-[6px] flex items-end justify-start p-3 pointer-events-none">
+          <button type="button" onClick={() => gameRef.current?.focus()}
+            className="absolute inset-[6px] flex items-end justify-start p-3 cursor-pointer bg-transparent border-0"
+            aria-label="Demoyu oynamak için odakla">
             <span className="demo-hint">Oynamak için tıkla</span>
-          </div>
+          </button>
         )}
       </div>
       <figcaption className="mt-3 text-[15px] leading-relaxed text-[#4a4470] max-w-[60ch]">

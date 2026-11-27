@@ -143,7 +143,7 @@
 .code-panel {
   background: var(--ink);
   color: #e8e8f0;
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--font-code), ui-monospace, monospace;
   font-size: 14px;
   line-height: 1.65;
   padding: 22px 24px;
@@ -169,7 +169,7 @@
   background: #fff;
 }
 .cmd code {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--font-code), ui-monospace, monospace;
   font-size: 14px;
   padding: 6px 12px;
 }

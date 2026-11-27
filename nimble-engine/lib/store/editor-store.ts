@@ -9,8 +9,9 @@ import { parseSpriteContent } from '@/lib/engine/assets';
 import { parseMapContent, CHARACTER_CLIPS } from '@/lib/engine/generators';
 import { buildMapObjects, isFromMap } from '@/lib/engine/map-builder';
 import { LIBRARY_SCRIPTS } from '@/lib/engine/script-library';
+import { parseProjectText, confirmForeignProject, ValidationError } from '@/lib/security/project-validate';
 
-export type StudioTab = 'pixel' | 'paint' | 'character' | 'map';
+export type StudioTab = 'pixel' | 'paint' | 'character' | 'map' | 'anim' | 'sound';
 import type { Node, Edge } from '@xyflow/react';
 
 export type EditorTab = 'code' | 'block' | 'console' | 'pixel' | 'sound' | 'api';
@@ -73,7 +74,8 @@ interface EditorState {
 
   createProject: (name: string, mode: ProjectMode) => void;
   saveProject: () => void;
-  loadProject: () => boolean;
+  /** data verilmezse localStorage'daki kayıtlı proje yüklenir */
+  loadProject: (data?: string) => boolean;
   exportProject: () => void;
   setScene: (sceneId: string) => void;
   setActiveObject: (id: string | null) => void;
@@ -152,11 +154,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     } catch { get().addConsoleMessage('error', 'Kaydetme hatası'); }
   },
 
-  loadProject: () => {
+  loadProject: (given?: string) => {
     try {
-      const data = localStorage.getItem('nimble-project');
+      const data = given ?? localStorage.getItem('nimble-project');
       if (!data) { get().addConsoleMessage('warn', 'Kayıtlı proje bulunamadı'); return false; }
-      const project = JSON.parse(data) as Project;
+      // Güvenlik: kayıtlı veri bile yapısal olarak doğrulanır (bozuk/kurcalanmış veri editörü çökertmesin)
+      const project = parseProjectText(data);
       if (!project.assets) { project.assets = {}; project.rootAssetIds = []; }
       if (!project.rootAssetIds) project.rootAssetIds = Object.keys(project.assets).filter(id => !project.assets[id].parentId);
       for (const asset of Object.values(project.assets)) {
@@ -491,11 +494,16 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   importProjectJson: (json) => {
     try {
-      const parsed = JSON.parse(json) as Project;
-      if (!parsed.scenes?.length) throw new Error('geçersiz');
+      // Güvenlik: boyut sınırı, prototip kirletme koruması, şema doğrulaması ve kod uyarısı
+      const parsed = parseProjectText(json);
+      if (!confirmForeignProject(parsed)) return false;
       localStorage.setItem('nimble-project', JSON.stringify(parsed));
       return get().loadProject();
-    } catch { get().addConsoleMessage('error', 'Geçersiz .nimble dosyası'); return false; }
+    } catch (err) {
+      get().addConsoleMessage('error', err instanceof ValidationError ? `Proje açılamadı: ${err.message}` : 'Geçersiz .nimble dosyası');
+      if (err instanceof ValidationError && typeof window !== 'undefined') window.alert(`Proje açılamadı: ${err.message}`);
+      return false;
+    }
   },
 
   addScene: (name) => {
