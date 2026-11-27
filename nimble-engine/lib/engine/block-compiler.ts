@@ -190,3 +190,114 @@ function generateCode(nodes: CompiledBlock[], edges: CompiledEdge[]): string {
 
   return lines.join('\n');
 }
+
+// ══════════════════════════════════════════════════════════════
+//  Nimble 0.2 — Veri tabanlı blok derleyici
+//  DOM'a bağlı değildir; kaydedilmiş .nimble grafiğinden (nodes/edges) doğrudan
+//  nesneye bağlanabilen bir script üretir (This = bağlı nesne).
+// ══════════════════════════════════════════════════════════════
+
+interface BlockNodeData {
+  label?: string;
+  category?: string;
+  config?: Record<string, string>;
+}
+interface BlockGraphNode { id: string; data?: BlockNodeData; }
+interface BlockGraphEdge { source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null; }
+
+function lit(v: string | undefined, fallback: string): string {
+  const s = (v ?? '').trim();
+  if (s === '') return fallback;
+  if (!isNaN(Number(s))) return s;
+  if (s === 'true' || s === 'false') return s;
+  return JSON.stringify(s);
+}
+
+function ident(v: string | undefined): string {
+  const s = (v || 'degisken').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^\w$]/g, '_');
+  return /^[A-Za-z_$]/.test(s) ? s : '_' + s;
+}
+
+export function compileBlockData(graph: { nodes?: BlockGraphNode[]; edges?: BlockGraphEdge[] }): string {
+  const nodes = graph.nodes || [];
+  const edges = graph.edges || [];
+  const byId = new Map(nodes.map(n => [n.id, n]));
+  const vars = new Set<string>();
+  const out = (id: string, handle?: string) => edges
+    .filter(e => e.source === id && (handle === undefined || (e.sourceHandle || 'output-0') === handle))
+    .map(e => byId.get(e.target))
+    .filter(Boolean) as BlockGraphNode[];
+
+  const visit = (node: BlockGraphNode, depth: number, seen: Set<string>): string[] => {
+    if (seen.has(node.id)) return [];
+    seen.add(node.id);
+    const d = node.data || {};
+    const c = d.config || {};
+    const pad = '  '.repeat(depth);
+    const lines: string[] = [];
+    const next = () => out(node.id).flatMap(n => visit(n, depth, seen));
+    switch (d.label) {
+      case 'Hareket Ettir': lines.push(`${pad}Nimble.move(This, ${lit(c.x, '100')} * dt, ${lit(c.y, '0')} * dt);`); break;
+      case 'Döndür': lines.push(`${pad}Nimble.setRotation(This, Nimble.getRotation(This) + ${lit(c.derece, '90')} * dt);`); break;
+      case 'Ölçekle': lines.push(`${pad}Nimble.setScale(This, ${lit(c.x, '1')}, ${lit(c.y, '1')});`); break;
+      case 'Renk Değiştir': lines.push(`${pad}Nimble.setColor(This, ${lit(c.renk, '"#ff0000"')});`); break;
+      case 'Sil': lines.push(`${pad}Nimble.destroy(This);`); break;
+      case 'Yazdır': lines.push(`${pad}Nimble.log(${lit(c.metin, '"Merhaba"')});`); break;
+      case 'Aktif/Pasif': lines.push(`${pad}Nimble.setActive(This, ${c.durum === 'false' ? 'false' : 'true'});`); break;
+      case 'Ses Çal': lines.push(`${pad}Nimble.playSound(${lit(c.ses, '"coin"')});`); break;
+      case 'Parçacık': lines.push(`${pad}Nimble.emit(This, ${lit(c.efekt, '"sparkle"')});`); break;
+      case 'Kamera Sars': lines.push(`${pad}Nimble.shake(${lit(c.güç, '4')}, ${lit(c.süre, '0.3')});`); break;
+      case 'Zıpla': lines.push(`${pad}if (Nimble.isGrounded(This)) Nimble.setVelocity(This, Nimble.getVelocity(This).x, -${lit(c.güç, '320')});`); break;
+      case 'Sahne Değiştir': lines.push(`${pad}Nimble.loadScene(${lit(c.sahne, '"Sahne 1"')});`); break;
+      case 'Değişken Yaz': { const v = ident(c.isim); vars.add(v); lines.push(`${pad}${v} = ${lit(c.değer, '0')};`); break; }
+      case 'Değişken Artır': { const v = ident(c.isim); vars.add(v); lines.push(`${pad}${v} += ${lit(c.miktar, '1')};`); break; }
+      case 'Bekle': {
+        const rest = next();
+        lines.push(`${pad}Nimble.after(${lit(c.süre, '1')}, () => {`, ...rest.map(l => '  ' + l), `${pad}});`);
+        return lines;
+      }
+      case 'Eğer': case 'Dal': {
+        const cond = lit(c.koşul, 'true');
+        const t = out(node.id, d.label === 'Eğer' ? 'output-1' : 'output-0').flatMap(n => visit(n, depth + 1, seen));
+        const f = out(node.id, d.label === 'Eğer' ? 'output-2' : 'output-1').flatMap(n => visit(n, depth + 1, seen));
+        lines.push(`${pad}if (${cond}) {`, ...t, `${pad}} else {`, ...f, `${pad}}`);
+        if (d.label === 'Eğer') lines.push(...out(node.id, 'output-0').flatMap(n => visit(n, depth, seen)));
+        return lines;
+      }
+      default:
+        if (d.category !== 'event') lines.push(`${pad}// ${d.label ?? 'blok'}`);
+    }
+    lines.push(...next());
+    return lines;
+  };
+
+  const hooks: Record<string, string[]> = { start: [], update: [], onKeyDown: [], onClick: [], onCollision: [] };
+  const timers: string[] = [];
+  for (const n of nodes) {
+    const d = n.data || {};
+    if (d.category !== 'event') continue;
+    const body = out(n.id).flatMap(t => visit(t, 2, new Set()));
+    switch (d.label) {
+      case 'Oyun Başladığında': hooks.start.push(...body); break;
+      case 'Her Kare': hooks.update.push(...body); break;
+      case 'Tıklama': hooks.onClick.push(...body); break;
+      case 'Çarpışma': hooks.onCollision.push(...body); break;
+      case 'Tuş Basıldı': {
+        const key = (d.config?.tuş || 'space').toLowerCase();
+        hooks.onKeyDown.push(`    if (key === ${JSON.stringify(key)}) {`, ...body.map(l => '  ' + l), '    }');
+        break;
+      }
+      case 'Zamanlayıcı':
+        timers.push(`    Nimble.every(${lit(d.config?.süre, '1')}, () => {`, ...body.map(l => '  ' + l), '    });');
+        break;
+    }
+  }
+  const lines: string[] = ['// Otomatik üretildi — Nimble blok derleyici', ...[...vars].map(v => `var ${v} = 0;`)];
+  const sig: Record<string, string> = { start: '', update: 'dt', onKeyDown: 'key', onClick: '', onCollision: 'other' };
+  for (const [hook, body] of Object.entries(hooks)) {
+    const extra = hook === 'start' ? timers : [];
+    if (!body.length && !extra.length) continue;
+    lines.push(`function ${hook}(${sig[hook]}) {`, `  const dt = Nimble.getDelta();`.replace(hook === 'update' ? /.*/ : /^$/, hook === 'update' ? '' : '  const dt = Nimble.getDelta();'), ...body, ...extra, '}');
+  }
+  return lines.filter(l => l !== '').join('\n');
+}

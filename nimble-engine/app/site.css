@@ -1,0 +1,209 @@
+/* ══════════════════════════════════════════════════════════════
+   Nimble web sitesi — palet motorun kendi "Nimble 24" paletinden gelir.
+   Lavanta kâğıt zemin, gece mürekkebi metin, altın para vurgusu.
+   ══════════════════════════════════════════════════════════════ */
+
+.site {
+  --paper: #ece8f6;
+  --paper-deep: #ddd6ee;
+  --ink: #241f45;
+  --ink-soft: #4a4470;
+  --coin: #f2b134;
+  --coin-deep: #c8741e;
+  --sky: #2f5fc4;
+  --grass: #3c8a3f;
+  --step: 4px;
+
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  user-select: text;
+  -webkit-user-select: text;
+  font-size: 17px;
+  line-height: 1.55;
+  scroll-behavior: smooth;
+  scrollbar-color: var(--ink-soft) var(--paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site { scroll-behavior: auto; }
+}
+
+.site ::selection { background: var(--coin); color: var(--ink); }
+
+.site a { color: var(--sky); text-underline-offset: 3px; }
+.site a:hover { color: var(--ink); }
+
+.site :focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 3px;
+}
+
+.site-inner {
+  width: min(1180px, 100% - 40px);
+  margin-inline: auto;
+}
+
+/* Basamaklı piksel köşe — kart değil, oyun arayüzü penceresi hissi */
+.pixel-cut {
+  clip-path: polygon(
+    0 var(--step), var(--step) var(--step), var(--step) 0,
+    calc(100% - var(--step)) 0, calc(100% - var(--step)) var(--step), 100% var(--step),
+    100% calc(100% - var(--step)), calc(100% - var(--step)) calc(100% - var(--step)), calc(100% - var(--step)) 100%,
+    var(--step) 100%, var(--step) calc(100% - var(--step)), 0 calc(100% - var(--step))
+  );
+}
+
+.btn-coin,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 20px;
+  font: inherit;
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--ink);
+  text-decoration: none;
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  cursor: pointer;
+  transition: transform 80ms steps(2), box-shadow 80ms steps(2);
+}
+.btn-coin { background: var(--coin); }
+.btn-ghost { background: var(--paper); }
+.site a.btn-coin, .site a.btn-ghost { color: var(--ink); }
+.btn-coin:hover, .btn-ghost:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+.btn-coin:active, .btn-ghost:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--ink); }
+.btn-ghost:disabled { opacity: .6; cursor: progress; }
+.btn-coin small { font-weight: 500; opacity: .75; font-size: 13px; }
+
+/* Oyun penceresi */
+.demo-frame {
+  background: var(--ink);
+  box-shadow: 8px 8px 0 var(--coin-deep);
+}
+.demo-frame:focus-visible { outline: 3px solid var(--coin); outline-offset: 4px; }
+.demo-hint {
+  background: var(--coin);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 14px;
+  padding: 4px 10px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.site kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 .35em;
+  font: inherit;
+  font-size: .85em;
+  font-weight: 700;
+  text-align: center;
+  border: 2px solid var(--ink);
+  border-bottom-width: 4px;
+  background: var(--paper);
+}
+
+.sprite-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.sprite-icon img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+
+/* Bölüm başlıkları */
+.site h2 {
+  font-size: clamp(28px, 3.4vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+  margin: 0 0 12px;
+}
+.site h3 { font-size: 20px; line-height: 1.25; font-weight: 700; margin: 0 0 4px; }
+.site p { margin: 0; }
+
+.lede { font-size: 19px; line-height: 1.55; color: var(--ink-soft); max-width: 58ch; }
+
+/* Zemin bandı: sayfanın ortasında seviyenin toprağı gibi */
+.ground {
+  height: 24px;
+  background:
+    linear-gradient(var(--grass) 0 6px, transparent 6px),
+    repeating-linear-gradient(90deg, #7a3b12 0 16px, #8a4718 16px 32px);
+  image-rendering: pixelated;
+}
+
+/* Kod paneli */
+.code-panel {
+  background: var(--ink);
+  color: #e8e8f0;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 14px;
+  line-height: 1.65;
+  padding: 22px 24px;
+  overflow-x: auto;
+  box-shadow: 8px 8px 0 var(--paper-deep);
+}
+.code-panel .k { color: #9ad8ff; }
+.code-panel .p { color: #f2b134; }
+.code-panel .c { color: #9a9cb8; }
+.code-panel .s { color: #c8f08a; }
+
+/* İndirme tablosu */
+.downloads { width: 100%; border-collapse: collapse; }
+.downloads td { padding: 18px 0; vertical-align: middle; border-top: 3px solid var(--ink); }
+.downloads tr:last-child td { border-bottom: 3px solid var(--ink); }
+.downloads td.size { color: var(--ink-soft); white-space: nowrap; padding-inline: 16px; font-variant-numeric: tabular-nums; }
+.downloads td.action { text-align: right; width: 1%; white-space: nowrap; }
+
+.cmd {
+  display: inline-flex;
+  align-items: stretch;
+  border: 2px solid var(--ink);
+  background: #fff;
+}
+.cmd code {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 14px;
+  padding: 6px 12px;
+}
+.cmd button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  border: 0;
+  border-left: 2px solid var(--ink);
+  background: var(--paper-deep);
+  color: var(--ink);
+  padding: 0 10px;
+  cursor: pointer;
+}
+.cmd button:hover { background: var(--coin); }
+
+.steps { counter-reset: step; list-style: none; padding: 0; margin: 0; display: grid; gap: 18px; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; }
+.steps li::before {
+  content: counter(step);
+  display: grid; place-items: center;
+  width: 36px; height: 36px;
+  background: var(--ink); color: var(--coin);
+  font-weight: 800;
+}
+
+.feature { display: grid; grid-template-columns: 64px 1fr; gap: 18px; align-items: start; }
+.feature p { color: var(--ink-soft); font-size: 16px; }
+
+@media (max-width: 720px) {
+  .site { font-size: 16px; }
+  .downloads td { display: block; border-top: 0; padding: 6px 0; }
+  .downloads tr { display: block; border-top: 3px solid var(--ink); padding: 12px 0; }
+  .downloads tr:last-child td { border-bottom: 0; }
+  .downloads td.size { padding-inline: 0; }
+  .downloads td.action { text-align: left; }
+}

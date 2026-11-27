@@ -3,6 +3,44 @@
 import { useState, useRef, useEffect } from 'react';
 import { useEditorStore } from '@/lib/store/editor-store';
 import type { AssetFolder, AssetType } from '@/lib/engine/types';
+import { createPixelSprite, imageDataToPixelSprite, parseSpriteContent, pixelSpriteToDataURL } from '@/lib/engine/assets';
+
+/** Nimble 0.2: PNG → piksel sprite, ses dosyası → audio asset */
+function importFiles(files: FileList | null, folderFor: (name: string) => string, create: (name: string, type: AssetType, parent: string | null, content: string) => string) {
+  if (!files) return;
+  for (const file of Array.from(files)) {
+    const base = file.name.replace(/\.[^.]+$/, '');
+    if (file.type.startsWith('image/')) {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        const cx = c.getContext('2d')!;
+        cx.drawImage(img, 0, 0);
+        const frame = img.width > img.height && img.width % img.height === 0 ? img.height : img.width;
+        const fh = img.height > img.width && img.height % img.width === 0 ? img.width : img.height;
+        const sprite = imageDataToPixelSprite(cx.getImageData(0, 0, img.width, img.height), Math.min(frame, 256), Math.min(fh, 256));
+        create(base, 'sprite', folderFor('Sprites'), JSON.stringify(sprite));
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    } else if (file.type.startsWith('audio/')) {
+      const reader = new FileReader();
+      reader.onload = () => create(base, 'audio', folderFor('Sesler'), String(reader.result));
+      reader.readAsDataURL(file);
+    } else if (file.name.endsWith('.js')) {
+      file.text().then(t => create(file.name, 'js', folderFor('Scripts'), t));
+    }
+  }
+}
+
+function SpriteThumb({ asset }: { asset: AssetFolder }) {
+  const parsed = parseSpriteContent(asset.content);
+  if (!parsed) return null;
+  const src = parsed.kind === 'pixel' ? pixelSpriteToDataURL(parsed.data, 0, 2) : parsed.src;
+  return <img src={src} alt="" className="w-10 h-10 object-contain" style={{ imageRendering: 'pixelated' }} />;
+}
 
 const FILE_ICONS: Record<string, { icon: string; color: string; ext?: string }> = {
   folder: { icon: '📁', color: '#f59e0b' },
@@ -10,12 +48,14 @@ const FILE_ICONS: Record<string, { icon: string; color: string; ext?: string }> 
   nimble: { icon: 'NB', color: '#7c3aed', ext: '.nimble' },
   sprite: { icon: '🖼', color: '#22c55e' },
   scene: { icon: '🎬', color: '#3b82f6' },
+  sound: { icon: 'SFX', color: '#22c55e' },
+  audio: { icon: '♪', color: '#8a4fd1' },
 };
 
 interface ContextMenu { x: number; y: number; type: 'file' | 'folder' | 'empty'; targetId?: string; }
 
 export default function FileExplorer() {
-  const { project, openScript, createAsset, deleteAsset, renameAsset } = useEditorStore();
+  const { project, openScript, createAsset, deleteAsset, renameAsset, openSprite, setEditorTab, findOrCreateFolder } = useEditorStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
   const [contextMenu, setContextMenu] = useState<ContextMenu | null>(null);
@@ -61,6 +101,10 @@ export default function FileExplorer() {
       setCurrentFolderId(asset.id);
     } else if (asset.type === 'js' || asset.type === 'nimble') {
       openScript(asset.id);
+    } else if (asset.type === 'sprite') {
+      openSprite(asset.id);
+    } else if (asset.type === 'sound' || asset.type === 'audio') {
+      setEditorTab('sound');
     }
   };
 
@@ -79,7 +123,9 @@ export default function FileExplorer() {
 
   const handleNewFile = (type: AssetType, parentId: string | null) => {
     const defaultName = type === 'folder' ? 'Yeni Klasör' : type === 'js' ? 'YeniScript.js' : type === 'nimble' ? 'YeniBlok.nimble' : type === 'sprite' ? 'YeniSprite' : 'YeniSahne.scene';
-    const id = createAsset(defaultName, type, parentId);
+    const id = type === 'sprite'
+      ? createAsset(defaultName, type, parentId, JSON.stringify(createPixelSprite(16, 16)))
+      : createAsset(defaultName, type, parentId);
     if (id) {
       startRename(id, defaultName);
       if (type === 'folder' && parentId) setExpandedFolders(prev => new Set([...prev, parentId]));
@@ -163,7 +209,9 @@ export default function FileExplorer() {
   const currentParent = currentFolderId;
 
   return (
-    <div className="flex flex-col h-full bg-panel relative">
+    <div className="flex flex-col h-full bg-panel relative"
+      onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+      onDrop={e => { if (e.dataTransfer.files.length) { e.preventDefault(); importFiles(e.dataTransfer.files, findOrCreateFolder, createAsset); } }}>
       <div className="h-8 flex items-center justify-between px-3 border-b border-border flex-shrink-0">
         <span className="text-[11px] font-medium text-text-secondary">Proje</span>
         <div className="flex items-center gap-1">
@@ -226,7 +274,7 @@ export default function FileExplorer() {
                   className="w-12 h-12 rounded flex items-center justify-center text-lg font-bold border border-border/50"
                   style={{ background: iconInfo.color + '15', color: iconInfo.color }}
                 >
-                  {asset.type === 'folder' ? '📁' : asset.type === 'js' ? '{ }' : asset.type === 'nimble' ? '⊡' : asset.type === 'scene' ? '🎬' : '🖼'}
+                  {asset.type === 'sprite' && asset.content ? <SpriteThumb asset={asset} /> : asset.type === 'folder' ? '📁' : asset.type === 'js' ? '{ }' : asset.type === 'nimble' ? '⊡' : asset.type === 'scene' ? '🎬' : asset.type === 'sound' ? 'SFX' : asset.type === 'audio' ? '♪' : '🖼'}
                 </div>
                 {renamingId === asset.id ? (
                   <input
@@ -282,6 +330,11 @@ export default function FileExplorer() {
           >
             + 🖼
           </button>
+          <label className="h-5 px-1.5 rounded text-[9px] bg-surface hover:bg-surface-hover text-text-muted cursor-pointer flex items-center" title="PNG, ses veya JS dosyası içe aktar">
+            ⇪ İçe Aktar
+            <input type="file" multiple accept="image/*,audio/*,.js" className="hidden"
+              onChange={e => { importFiles(e.target.files, findOrCreateFolder, createAsset); e.target.value = ''; }} />
+          </label>
         </div>
         {selectedId && (
           <button

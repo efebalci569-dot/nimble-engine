@@ -15,6 +15,10 @@ export default function BottomPanel() {
       result.push({ id: 'block', label: 'Blok Editörü', icon: '⊡' });
     }
     result.push({ id: 'console', label: 'Konsol', icon: '▸' });
+    // Nimble 0.2 araçları
+    result.push({ id: 'pixel', label: 'Piksel Editörü', icon: '▦' });
+    result.push({ id: 'sound', label: 'Ses Lab', icon: '♪' });
+    result.push({ id: 'api', label: 'API', icon: '?' });
     return result;
   }, [project]);
 
@@ -59,6 +63,9 @@ export default function BottomPanel() {
         {editorTab === 'code' && <CodeEditorPanel />}
         {editorTab === 'block' && <BlockEditorLazy />}
         {editorTab === 'console' && <ConsolePanel />}
+        {editorTab === 'pixel' && <PixelEditorLazy />}
+        {editorTab === 'sound' && <SoundLabLazy />}
+        {editorTab === 'api' && <ApiReference />}
       </div>
     </div>
   );
@@ -77,6 +84,38 @@ function CodeEditorPanel() {
 import dynamic from 'next/dynamic';
 const LazyMonaco = dynamic(() => import('./CodeEditor'), { ssr: false });
 const BlockEditorLazy = dynamic(() => import('./BlockEditor'), { ssr: false });
+const PixelEditorLazy = dynamic(() => import('./PixelEditor'), { ssr: false });
+const SoundLabLazy = dynamic(() => import('./SoundLab'), { ssr: false });
+
+import { API_GROUPS } from '@/lib/engine/api-docs';
+import { useState } from 'react';
+
+function ApiReference() {
+  const [q, setQ] = useState('');
+  const groups = API_GROUPS.map(g => ({ ...g, items: g.items.filter(i => !q || (i.sig + i.desc).toLowerCase().includes(q.toLowerCase())) })).filter(g => g.items.length);
+  return (
+    <div className="flex flex-col h-full">
+      <div className="h-8 flex items-center gap-2 px-3 border-b border-border flex-shrink-0">
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="API'de ara… (ör. raycast, tween, sfx)"
+          className="h-6 w-72 bg-input border border-border rounded px-2 text-[11px] text-text-primary outline-none focus:border-accent" />
+        <span className="text-[10px] text-text-muted">Kod editöründe <span className="font-mono">Nimble.</span> yazınca otomatik tamamlanır</span>
+      </div>
+      <div className="flex-1 overflow-y-auto p-3 columns-2 gap-6">
+        {groups.map(g => (
+          <div key={g.title} className="break-inside-avoid mb-4">
+            <div className="text-[10px] uppercase tracking-wider text-accent mb-1.5">{g.title}</div>
+            {g.items.map(i => (
+              <div key={i.sig} className="py-1 border-b border-border/30">
+                <code className="block text-[11px] text-text-primary font-mono break-words">{i.sig}</code>
+                <span className="text-[10px] text-text-muted">{i.desc}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function ConsolePanel() {
   const { consoleMessages, clearConsole } = useEditorStore();

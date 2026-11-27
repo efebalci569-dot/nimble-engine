@@ -3,6 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useEditorStore } from '@/lib/store/editor-store';
 import MenuBar, { type MenuItem } from './MenuBar';
+import { OBJECT_PRESETS } from '@/lib/engine/presets';
+import { TEMPLATES } from '@/lib/engine/templates';
+import { downloadGameHtml } from '@/lib/export-html';
 
 export default function EditorToolbar() {
   const router = useRouter();
@@ -12,15 +15,53 @@ export default function EditorToolbar() {
     undo, redo, undoStack, redoStack, addObject, setDragMode, dragMode,
     setEditorTab, deleteObject, activeObjectId, duplicateObject,
     updateSceneBackground,
+    addObjectPreset, createProjectFromTemplate, importProjectJson,
+    activeScene, addScene, duplicateScene, deleteScene, setScene, addConsoleMessage,
   } = useEditorStore();
+
+  const importNimble = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.nimble,.json,application/json';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (file) importProjectJson(await file.text());
+    };
+    input.click();
+  };
+
+  const exportHtml = async () => {
+    const state = useEditorStore.getState();
+    if (!state.project) return;
+    state.saveProject();
+    try {
+      addConsoleMessage('log', 'HTML oyun paketi hazırlanıyor…');
+      await downloadGameHtml(JSON.parse(localStorage.getItem('nimble-project') || 'null') ?? state.project);
+      addConsoleMessage('log', 'Oyun tek bir HTML dosyası olarak indirildi — itch.io veya herhangi bir sunucuya yükleyebilirsiniz');
+    } catch (err) {
+      addConsoleMessage('error', `Dışa aktarma hatası: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const openPlayer = () => {
+    useEditorStore.getState().saveProject();
+    window.open('/play', '_blank');
+  };
+
+  const presetGroups = [...new Set(OBJECT_PRESETS.map(p => p.group))];
 
   const menus: Record<string, MenuItem[]> = {
     Dosya: [
-      { label: 'Yeni Proje', shortcut: 'Ctrl+N', action: () => { router.push('/'); } },
+      { label: 'Yeni Proje', shortcut: 'Ctrl+N', action: () => { router.push('/start'); } },
       { label: 'Proje Aç', shortcut: 'Ctrl+O', action: () => loadProject() },
       { divider: true },
       { label: 'Kaydet', shortcut: 'Ctrl+S', action: saveProject },
       { label: 'Dışa Aktar (.nimble)', action: exportProject },
+      { label: 'İçe Aktar (.nimble)…', action: importNimble },
+      { label: 'Oyunu HTML Olarak Dışa Aktar', action: exportHtml },
+      { label: 'Yeni Sekmede Oyna', shortcut: '', action: openPlayer },
+      { divider: true },
+      { label: 'Şablondan Yeni Proje', children: TEMPLATES.map(t => ({ label: t.name, action: () => { if (confirm(`"${t.name}" şablonu açılsın mı? Kaydedilmemiş değişiklikler kaybolur.`)) createProjectFromTemplate(t.id); } })) },
       { divider: true },
       { label: 'Arka Plan Rengi...', action: () => {
         const input = document.createElement('input');
@@ -53,6 +94,9 @@ export default function EditorToolbar() {
       ...((!project || project.mode === 'code') ? [{ label: 'Kod Editörü', action: () => setEditorTab('code') }] : []),
       ...((!project || project.mode === 'block') ? [{ label: 'Blok Editörü', action: () => setEditorTab('block') }] : []),
       { label: 'Konsol', action: () => setEditorTab('console') },
+      { label: 'Piksel Editörü', action: () => setEditorTab('pixel') },
+      { label: 'Ses Laboratuvarı', action: () => setEditorTab('sound') },
+      { label: 'API Başvurusu', action: () => setEditorTab('api') },
       { divider: true },
       { label: 'Konsolu Temizle', action: clearConsole },
     ],
@@ -68,6 +112,15 @@ export default function EditorToolbar() {
       { label: 'Kamera', action: () => addObject('Kamera') },
       { label: 'Işık', action: () => addObject('Işık') },
       { label: 'Boş Nesne', action: () => addObject('Boş Nesne') },
+      { divider: true },
+      ...presetGroups.map(g => ({ label: g, children: OBJECT_PRESETS.filter(p => p.group === g).map(p => ({ label: p.label, action: () => addObjectPreset(p.id) })) })),
+    ],
+    Sahne: [
+      { label: 'Yeni Sahne', action: () => addScene() },
+      { label: 'Sahneyi Çoğalt', action: () => { if (activeScene) duplicateScene(activeScene.id); }, disabled: !activeScene },
+      { label: 'Sahneyi Sil', action: () => { if (activeScene && confirm(`"${activeScene.name}" silinsin mi?`)) deleteScene(activeScene.id); }, disabled: !project || project.scenes.length <= 1 },
+      { divider: true },
+      ...(project?.scenes || []).map(sc => ({ label: sc.name, checked: sc.id === activeScene?.id, action: () => setScene(sc.id) })),
     ],
   };
 
@@ -93,6 +146,10 @@ export default function EditorToolbar() {
         }`}
       >
         {isPlaying ? '⏹ Durdur' : '▶ Çalıştır'}
+      </button>
+      <button onClick={exportHtml} title="Oyunu tek dosyalık HTML olarak indir"
+        className="h-7 px-2.5 rounded text-[11px] text-text-secondary hover:bg-surface-hover hover:text-text-primary cursor-pointer transition-colors">
+        ⇩ Yayınla
       </button>
 
       <div className="flex-1" />

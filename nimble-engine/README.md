@@ -1,3 +1,64 @@
+# Nimble Engine 0.2
+
+Tarayıcıda çalışan, 2D **piksel** oyunlar için açık kaynak oyun motoru ve editör.
+
+## Hızlı başlangıç
+
+```bash
+npm install
+npm run dev
+```
+
+- `http://localhost:3000` — indirme / tanıtım sitesi (canlı oynanabilir demo)
+- `http://localhost:3000/start` — editör başlatıcısı (şablonlar: Piksel Platformer, Karanlık Zindan)
+- `http://localhost:3000/editor` — editör
+- `http://localhost:3000/play` — kaydedilen projeyi tam ekran oynatır (`?demo=platformer` / `?demo=dungeon`)
+
+## Komutlar
+
+| Komut | Ne yapar |
+|---|---|
+| `npm run dev` | Runtime'ı paketler ve geliştirme sunucusunu başlatır |
+| `npm run build` | Runtime + production build |
+| `npm run build:runtime` | `lib/engine/runtime-player.ts` → `public/runtime/nimble-runtime.js` |
+| `npm run pack` | Kaynak kodunu `public/downloads/nimble-engine-<sürüm>.zip` olarak paketler (sitedeki indirme) |
+
+## Motor özellikleri
+
+- **Render:** sanal çözünürlük + tam sayı ölçekleme (piksel-mükemmel), sprite sheet, Y-sıralama, 5×7 bitmap font (Türkçe), tarama çizgisi, vinyet
+- **Fizik:** Rigidbody, BoxCollider, tek yönlü platformlar, tetikleyiciler, raycast, `onCollision` / `onTrigger` / `onTriggerExit`
+- **Tilemap:** tileset = sprite kareleri, sahnede fırça (B), katı / dekor / tek yönlü karolar
+- **Animasyon:** AnimationPlayer klipleri, `Nimble.play()`, tween + 12 easing
+- **Işık & efektler:** Light2D, ortam karanlığı, ParticleEmitter + 8 hazır efekt, kamera takibi/sınırları/sarsıntı/parlama
+- **Ses:** chiptune SFX sentezleyici (Ses Lab), WAV dışa aktarma, ses dosyası içe aktarma, müzik döngüsü
+- **Script:** `@property` → Inspector alanı, yaşam döngüsü kancaları, olay yolu, `Nimble.state`, kayıt sistemi, gamepad, eylem eşleme, çoklu sahne
+- **Editör:** sürükle-taşı, ızgaraya yapışma, Ctrl+D çoğalt, F odakla, F5 oyna, sahne yönetimi, bileşen ekle/kaldır, hiyerarşide sürükleyerek ebeveyn atama, piksel editörü, API başvurusu + Monaco otomatik tamamlama
+- **Yayınlama:** Dosya → *Oyunu HTML Olarak Dışa Aktar* — internetsiz çalışan tek dosya
+
+Tüm API: editörde **API** sekmesi veya `lib/engine/api-docs.ts`.
+
+## Proje yapısı
+
+```
+lib/engine/core.ts            Motor: döngü, render, fizik adımı, API
+lib/engine/physics.ts         AABB, tilemap çarpışması, raycast
+lib/engine/assets.ts          Piksel sprite formatı, sprite sheet önbelleği
+lib/engine/audio.ts           WebAudio SFX sentezi, WAV
+lib/engine/particles.ts       Parçacık sistemi
+lib/engine/tween.ts           Easing + tween
+lib/engine/pixel-font.ts      Bitmap yazı tipi
+lib/engine/script-runtime.ts  Script derleme ve @property
+lib/engine/templates.ts       Oynanabilir şablonlar (prosedürel piksel sanat)
+lib/engine/runtime-player.ts  Editörsüz oynatıcı (dışa aktarılan oyunlar)
+components/editor/*           Editör arayüzü (Piksel Editörü, Ses Lab dahil)
+components/site/*, app/page.tsx  İndirme sitesi
+```
+
+---
+
+<details>
+<summary>Orijinal create-next-app README</summary>
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
@@ -34,3 +95,5 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+</details>

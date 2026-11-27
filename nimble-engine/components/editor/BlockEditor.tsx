@@ -68,6 +68,11 @@ const BLOCK_LIBRARY: {
   { id: 'set-color',      label: 'Renk Değiştir',      category: 'action',   description: 'Sprite rengi',         inputs: [{ name: '', type: 'flow' }, { name: 'renk', type: 'data' }], outputs: [{ name: '', type: 'flow' }], config: { renk: '#ff0000' } },
   { id: 'destroy',        label: 'Sil',                category: 'action',   description: 'Nesneyi siler',        inputs: [{ name: '', type: 'flow' }], outputs: [] },
   { id: 'print',          label: 'Yazdır',             category: 'action',   description: 'Konsola yazdır',       inputs: [{ name: '', type: 'flow' }, { name: 'metin', type: 'data' }], outputs: [{ name: '', type: 'flow' }], config: { metin: 'Merhaba' } },
+  { id: 'play-sound',     label: 'Ses Çal',            category: 'action',   description: 'SFX / ses asset çal',  inputs: [{ name: '', type: 'flow' }, { name: 'ses', type: 'data' }], outputs: [{ name: '', type: 'flow' }], config: { ses: 'coin' } },
+  { id: 'emit-particles', label: 'Parçacık',           category: 'action',   description: 'Parçacık patlaması',   inputs: [{ name: '', type: 'flow' }, { name: 'efekt', type: 'data' }], outputs: [{ name: '', type: 'flow' }], config: { efekt: 'sparkle' } },
+  { id: 'camera-shake',   label: 'Kamera Sars',        category: 'action',   description: 'Ekran sarsıntısı',     inputs: [{ name: '', type: 'flow' }], outputs: [{ name: '', type: 'flow' }], config: { güç: '4', süre: '0.3' } },
+  { id: 'jump',           label: 'Zıpla',              category: 'action',   description: 'Yerdeyse zıplat',      inputs: [{ name: '', type: 'flow' }], outputs: [{ name: '', type: 'flow' }], config: { güç: '320' } },
+  { id: 'load-scene',     label: 'Sahne Değiştir',     category: 'action',   description: 'Başka sahneye geç',    inputs: [{ name: '', type: 'flow' }], outputs: [{ name: '', type: 'flow' }], config: { sahne: 'Sahne 1' } },
   { id: 'set-active',     label: 'Aktif/Pasif',        category: 'action',   description: 'Nesneyi aktifleştir',  inputs: [{ name: '', type: 'flow' }, { name: 'durum', type: 'data' }], outputs: [{ name: '', type: 'flow' }], config: { durum: 'true' } },
 
   { id: 'equal',          label: 'Eşit mi?',           category: 'logic',    description: 'a == b',               inputs: [{ name: 'a', type: 'data' }, { name: 'b', type: 'data' }], outputs: [{ name: 'sonuç', type: 'data' }] },

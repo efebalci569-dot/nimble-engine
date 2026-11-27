@@ -11,7 +11,7 @@ export default function EditorPage() {
 
   useEffect(() => {
     if (!project) {
-      router.push('/');
+      router.push('/start');
     }
   }, [project, router]);
 

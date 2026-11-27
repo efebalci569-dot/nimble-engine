@@ -1,209 +1,223 @@
-'use client';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
+import { Schibsted_Grotesk } from 'next/font/google';
+import PixelHeadline from '@/components/site/PixelHeadline';
+import LiveDemo from '@/components/site/LiveDemo';
+import SpriteIcon from '@/components/site/SpriteIcon';
+import { ExampleGameButton, CopyCommand } from '@/components/site/SiteActions';
+import './site.css';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useEditorStore } from '@/lib/store/editor-store';
+const sans = Schibsted_Grotesk({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '700', '800'] });
 
-export default function Home() {
-  const router = useRouter();
-  const { project, setShowNewProjectModal, showNewProjectModal, createProject, loadProject } = useEditorStore();
-  const [hasSavedProject, setHasSavedProject] = useState(false);
-  const [mounted, setMounted] = useState(false);
+const VERSION = '0.2.0';
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setHasSavedProject(!!localStorage.getItem('nimble-project'));
-    setMounted(true);
-  }, []);
+export const metadata: Metadata = {
+  title: 'Nimble Engine — tarayıcıda 2D piksel oyun motoru',
+  description: 'Açık kaynak 2D piksel oyun motoru ve editörü. Sprite çiz, seviye boya, ses üret ve oyununu tek bir HTML dosyası olarak yayınla.',
+};
 
-  useEffect(() => {
-    if (project) {
-      router.push('/editor');
-    }
-  }, [project, router]);
-
-  return (
-    <div className="h-screen w-screen flex flex-col items-center justify-center bg-background relative overflow-hidden">
-      <div className="absolute inset-0 opacity-[0.03]" style={{
-        backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.15) 1px, transparent 0)',
-        backgroundSize: '32px 32px',
-      }} />
-
-      <div className="relative z-10 flex flex-col items-center gap-12">
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex items-center gap-3">
-            <span className="text-5xl text-accent">◆</span>
-            <div className="text-5xl font-bold tracking-tight text-foreground">
-              Nimble Engine
-            </div>
-          </div>
-          <div className="text-sm text-text-secondary tracking-widest uppercase">
-            2D Oyun Motoru
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3 w-64">
-          <button
-            onClick={() => setShowNewProjectModal(true)}
-            className="h-11 rounded-md bg-accent text-white text-sm font-medium
-                       hover:bg-accent-hover transition-colors cursor-pointer"
-          >
-            Yeni Proje
-          </button>
-          {mounted && hasSavedProject && (
-            <button
-              onClick={() => { loadProject(); }}
-              className="h-11 rounded-md bg-surface border border-border text-text-primary text-sm font-medium
-                         hover:bg-surface-hover hover:border-border-light transition-colors cursor-pointer"
-            >
-              Son Projeyi Aç
-            </button>
-          )}
-          <button
-            onClick={() => { createProject('Öğretici Proje', 'code'); }}
-            className="h-11 rounded-md bg-surface border border-border text-text-secondary text-sm font-medium
-                       hover:bg-surface-hover hover:border-border-light hover:text-text-primary transition-colors cursor-pointer"
-          >
-            Öğretici
-          </button>
-          <button
-            onClick={() => { window.history.back(); }}
-            className="h-11 rounded-md bg-surface border border-border text-text-muted text-sm font-medium
-                       hover:bg-surface-hover hover:border-border-light hover:text-text-secondary transition-colors cursor-pointer"
-          >
-            Çıkış
-          </button>
-        </div>
-      </div>
-
-      <div className="absolute bottom-6 text-xs text-text-muted">
-        v0.1.0 — Nimble Engine
-      </div>
-
-      {showNewProjectModal && (
-        <NewProjectModal onClose={() => setShowNewProjectModal(false)} />
-      )}
-    </div>
-  );
+function fileSize(rel: string): string {
+  try {
+    const kb = statSync(join(process.cwd(), 'public', rel)).size / 1024;
+    return kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.round(kb)} KB`;
+  } catch {
+    return '—';
+  }
 }
 
-function NewProjectModal({ onClose }: { onClose: () => void }) {
-  const { createProject } = useEditorStore();
+const FEATURES: { icon: 'hero' | 'coin' | 'slime' | 'tiles' | 'torch' | 'gem' | 'bat' | 'flag'; frame?: number; title: string; text: string }[] = [
+  { icon: 'hero', title: 'Keskin pikseller', text: 'Oyun 320×180 gibi sanal bir çözünürlükte çizilir ve tam sayı katlarıyla büyütülür. Bulanıklaşma yok, titreyen piksel yok. Dahili 5×7 bitmap yazı tipi Türkçe karakterleri de çizer.' },
+  { icon: 'coin', title: 'Piksel editörü ve animasyon', text: 'Sprite’ları motorun içinde çiz: kalem, kova, çizgi, ayna, onion skin, kareler. PNG sprite sheet içe aktar, animasyon kliplerini Inspector’dan tanımla.' },
+  { icon: 'tiles', frame: 0, title: 'Tilemap seviye editörü', text: 'Bir sprite’ı tileset yap, sahneye fırçayla seviye boya. Karolar katı, dekor veya tek yönlü platform olabilir; çarpışma otomatik çalışır.' },
+  { icon: 'slime', title: 'Platformer fiziği', text: 'Yerçekimi, AABB çarpışma, tek yönlü platformlar, tetikleyici alanlar ve raycast. Scriptlerde onCollision ve onTrigger ile tepki ver.' },
+  { icon: 'torch', title: 'Işık ve parçacıklar', text: 'Ortam karanlığı, titreyen 2D ışıklar, sekiz hazır parçacık efekti, ekran sarsıntısı ve parlama. Tarama çizgisi ve vinyet tek tıkla açılır.' },
+  { icon: 'gem', title: 'Chiptune ses laboratuvarı', text: 'Zıplama, para, patlama gibi efektleri kaydırıcılarla üret, projeye kaydet ya da WAV olarak indir. Kendi müzik dosyalarını döngüde çal.' },
+  { icon: 'bat', title: 'Kod, blok ya da ikisi', text: 'JavaScript scriptleri, Inspector’da görünen @property alanları ve otomatik tamamlama. Kod yazmak istemeyenler için blok editörü aynı nesnelere bağlanır.' },
+  { icon: 'flag', title: 'Tek dosyada yayınla', text: 'Oyunun, internetsiz çalışan tek bir HTML dosyasına dönüşür. itch.io’ya ya da herhangi bir sunucuya yükle. Gamepad ve kayıt sistemi dahil.' },
+];
+
+export default function SitePage() {
+  const zipSize = fileSize(`downloads/nimble-engine-${VERSION}.zip`);
+  const runtimeSize = fileSize('runtime/nimble-runtime.js');
 
   return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
-      <div
-        className="w-[420px] bg-panel rounded-lg border border-border shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <h2 className="text-sm font-semibold text-text-primary">Yeni Proje Oluştur</h2>
-          <button
-            onClick={onClose}
-            className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-text-primary hover:bg-surface-hover cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
+    <div className={`site ${sans.className}`}>
+      <header className="site-inner flex items-center justify-between gap-6 py-5">
+        <Link href="/" className="flex items-center gap-3 no-underline" style={{ color: 'var(--ink)' }}>
+          <SpriteIcon name="coin" size={28} />
+          <span className="text-[20px] font-extrabold tracking-tight">Nimble</span>
+        </Link>
+        <nav aria-label="Ana menü" className="flex items-center gap-6 text-[16px] font-medium">
+          <a href="#ozellikler" className="hidden sm:inline">Özellikler</a>
+          <a href="#kod" className="hidden sm:inline">Kod</a>
+          <a href="#indir">İndir</a>
+          <Link href="/start" className="btn-ghost !min-h-0 !py-1.5 !px-3 !text-[15px] !shadow-[3px_3px_0_var(--ink)]">Editörü aç</Link>
+        </nav>
+      </header>
 
-        <div className="p-5 flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs text-text-secondary">Proje Adı</label>
-            <input
-              id="project-name"
-              type="text"
-              defaultValue="Yeni Proje"
-              autoFocus
-              className="h-9 px-3 bg-input border border-border rounded text-sm text-text-primary outline-none
-                         focus:border-accent transition-colors"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const input = document.getElementById('project-name') as HTMLInputElement;
-                  const name = input?.value || 'Yeni Proje';
-                  const modeBtn = document.querySelector('[data-mode="code"].border-accent') || document.querySelector('[data-mode="block"].border-accent');
-                  const mode = (modeBtn?.getAttribute('data-mode') as 'code' | 'block') || 'code';
-                  createProject(name, mode);
-                }
-              }}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs text-text-secondary">Oluşturma Yöntemi</label>
-            <div className="flex gap-3">
-              <ModeButton
-                mode="code"
-                icon="{ }"
-                title="Kod Tabanlı"
-                desc="JavaScript ile yazın"
-                defaultSelected
-              />
-              <ModeButton
-                mode="block"
-                icon="⊡"
-                title="Blok Tabanlı"
-                desc="Blueprint ile bağlayın"
-              />
-              <ModeButton
-                mode="hybrid"
-                icon="⚡"
-                title="Hibrit (Kod + Blok)"
-                desc="Hem kod hem blueprint kullanın"
-              />
+      <main>
+        {/* ── Hero: başlık + canlı oyun ── */}
+        <section className="site-inner grid gap-12 lg:grid-cols-[minmax(0,1fr)_auto] items-center pt-10 pb-20">
+          <div className="flex flex-col gap-8 min-w-0">
+            <h1 className="sr-only">Piksel oyunlarını tarayıcıda yap</h1>
+            <PixelHeadline text={'PİKSEL\nOYUNLARINI\nTARAYICIDA YAP'} maxDot={8} />
+            <p className="lede">
+              Nimble, 2D piksel oyunları için açık kaynak bir oyun motoru ve editör. Sahneni kur, sprite’ını çiz,
+              sesini üret ve oyununu tek bir HTML dosyası olarak yayınla.
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <a className="btn-coin" href={`/downloads/nimble-engine-${VERSION}.zip`} download>
+                Nimble {VERSION} indir <small>ZIP, {zipSize}</small>
+              </a>
+              <Link className="btn-ghost" href="/start">Tarayıcıda aç</Link>
             </div>
+            <ul className="flex flex-wrap gap-x-6 gap-y-1 list-none p-0 m-0 text-[15px] text-[var(--ink-soft)]">
+              <li>MIT lisansı</li>
+              <li>Windows, macOS, Linux</li>
+              <li>Kurulum istemeyen web editörü</li>
+            </ul>
           </div>
-        </div>
+          <LiveDemo />
+        </section>
 
-        <div className="flex justify-end gap-2 px-5 py-4 border-t border-border">
-          <button
-            onClick={onClose}
-            className="h-8 px-4 rounded text-xs text-text-secondary hover:bg-surface-hover cursor-pointer"
-          >
-            İptal
-          </button>
-          <button
-            onClick={() => {
-              const input = document.getElementById('project-name') as HTMLInputElement;
-              const name = input?.value || 'Yeni Proje';
-              const modeBtn = document.querySelector('[data-mode="code"].border-accent') || document.querySelector('[data-mode="block"].border-accent') || document.querySelector('[data-mode="hybrid"].border-accent');
-              const mode = (modeBtn?.getAttribute('data-mode') as 'code' | 'block' | 'hybrid') || 'code';
-              createProject(name, mode);
-            }}
-            className="h-8 px-4 rounded bg-accent text-white text-xs font-medium hover:bg-accent-hover cursor-pointer"
-          >
-            Oluştur
-          </button>
-        </div>
-      </div>
+        <div className="ground" aria-hidden="true" />
+
+        {/* ── Özellikler ── */}
+        <section id="ozellikler" className="site-inner py-20">
+          <div className="max-w-[46ch] mb-12">
+            <h2>Bir oyunu bitirmek için gerekenler, motorun içinde</h2>
+            <p className="lede">Ayrı bir sprite programı, ses aracı ya da derleme zinciri kurmana gerek yok.</p>
+          </div>
+          <div className="grid gap-x-16 gap-y-10 md:grid-cols-2">
+            {FEATURES.map(f => (
+              <div key={f.title} className="feature">
+                <SpriteIcon name={f.icon} frame={f.frame} size={56} />
+                <div>
+                  <h3>{f.title}</h3>
+                  <p>{f.text}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── Kod ── */}
+        <section id="kod" className="bg-[var(--paper-deep)] py-20">
+          <div className="site-inner grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start">
+            <div className="flex flex-col gap-5">
+              <h2>Karakterini birkaç satırda yürüt</h2>
+              <p className="lede">
+                <code>@property</code> ile yazdığın her değer Inspector’da bir alan olur; oyun tasarımcısı kodu açmadan
+                hızı ve zıplamayı ayarlar. <code>Nimble.</code> yazdığında editör tüm API’yi önerir.
+              </p>
+              <p className="text-[16px] text-[var(--ink-soft)]">
+                Fizik, animasyon, kamera, ses, parçacık, tween, zamanlayıcı, sahne geçişi, kayıt ve gamepad için
+                yüzden fazla fonksiyon editördeki API sekmesinde açıklamalı olarak duruyor.
+              </p>
+            </div>
+            <pre className="code-panel pixel-cut m-0" aria-label="Örnek Nimble scripti"><code>
+<span className="p">@property</span> speed: <span className="s">110</span>{'\n'}
+<span className="p">@property</span> jumpForce: <span className="s">360</span>{'\n\n'}
+<span className="k">function</span> start() {'{'}{'\n'}
+{'  '}Nimble.follow(This, <span className="s">8</span>);{'\n'}
+{'}'}{'\n\n'}
+<span className="k">function</span> update(dt) {'{'}{'\n'}
+{'  '}<span className="k">const</span> v = Nimble.getVelocity(This);{'\n'}
+{'  '}v.x = Nimble.getAxis(<span className="s">&apos;horizontal&apos;</span>) * speed;{'\n\n'}
+{'  '}<span className="k">if</span> (Nimble.isActionPressed(<span className="s">&apos;jump&apos;</span>) &amp;&amp; Nimble.isGrounded(This)) {'{'}{'\n'}
+{'    '}v.y = -jumpForce;{'\n'}
+{'    '}Nimble.sfx(<span className="s">&apos;jump&apos;</span>);{'\n'}
+{'    '}Nimble.emit(This, <span className="s">&apos;dust&apos;</span>);{'\n'}
+{'  }'}{'\n\n'}
+{'  '}Nimble.setVelocity(This, v.x, v.y);{'\n'}
+{'  '}Nimble.play(This, v.x ? <span className="s">&apos;run&apos;</span> : <span className="s">&apos;idle&apos;</span>);{'\n'}
+{'}'}{'\n\n'}
+<span className="k">function</span> onTrigger(other) {'{'}{'\n'}
+{'  '}<span className="k">if</span> (other.tag === <span className="s">&apos;Coin&apos;</span>) Nimble.state.coins++;{'\n'}
+{'}'}
+</code></pre>
+          </div>
+        </section>
+
+        {/* ── İndir ── */}
+        <section id="indir" className="site-inner py-20 grid gap-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <div>
+            <h2>İndir</h2>
+            <p className="lede mb-8">Sürüm {VERSION}. Editör, motor, şablonlar ve tüm kaynak kodu tek pakette.</p>
+            <table className="downloads">
+              <tbody>
+                <tr>
+                  <td>
+                    <h3>Nimble Engine {VERSION}</h3>
+                    <p className="text-[15px] text-[var(--ink-soft)]">Editör ve motorun kaynak kodu, iki oynanabilir şablon</p>
+                  </td>
+                  <td className="size">ZIP, {zipSize}</td>
+                  <td className="action"><a className="btn-coin" href={`/downloads/nimble-engine-${VERSION}.zip`} download>İndir</a></td>
+                </tr>
+                <tr>
+                  <td>
+                    <h3>Runtime</h3>
+                    <p className="text-[15px] text-[var(--ink-soft)]">nimble-runtime.js ile oyunlarını kendi sayfana göm</p>
+                  </td>
+                  <td className="size">JS, {runtimeSize}</td>
+                  <td className="action"><a className="btn-ghost" href="/runtime/nimble-runtime.js" download>İndir</a></td>
+                </tr>
+                <tr>
+                  <td>
+                    <h3>Örnek oyun</h3>
+                    <p className="text-[15px] text-[var(--ink-soft)]">Yukarıdaki platformer, internetsiz çalışan tek bir dosya</p>
+                  </td>
+                  <td className="size">HTML</td>
+                  <td className="action"><ExampleGameButton /></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div>
+            <h2>Kurulum</h2>
+            <p className="lede mb-8">Node.js 20 veya üstü gerekir.</p>
+            <ol className="steps">
+              <li><div><p className="mb-2">Zip dosyasını bir klasöre çıkar ve klasörde terminal aç.</p></div></li>
+              <li><div><p className="mb-2">Bağımlılıkları yükle.</p><CopyCommand command="npm install" /></div></li>
+              <li><div><p className="mb-2">Editörü başlat.</p><CopyCommand command="npm run dev" /></div></li>
+              <li><div><p><a href="http://localhost:3000/start">localhost:3000/start</a> adresini aç ve bir şablon seç.</p></div></li>
+            </ol>
+          </div>
+        </section>
+
+        {/* ── Sürüm notları ── */}
+        <section className="bg-[var(--ink)] text-[var(--paper)] py-20">
+          <div className="site-inner grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+            <div>
+              <h2 style={{ color: 'var(--paper)' }}>{VERSION} sürümünde yeni</h2>
+              <p className="text-[16px]" style={{ color: '#b9b3d6' }}>0.1’deki her özellik yerinde duruyor; bu sürüm üzerine ekliyor.</p>
+            </div>
+            <ul className="grid gap-3 sm:grid-cols-2 m-0 pl-5 text-[16px]" style={{ color: '#d8d3ea' }}>
+              <li>Fizik motoru, tek yönlü platformlar ve raycast</li>
+              <li>Tilemap bileşeni ve sahnede karo fırçası</li>
+              <li>Piksel editörü, PNG içe/dışa aktarma</li>
+              <li>Ses laboratuvarı ve WAV dışa aktarma</li>
+              <li>2D ışıklar, parçacıklar, kamera takibi ve sarsıntı</li>
+              <li>Çoklu sahne ve oyun içinde sahne geçişi</li>
+              <li>Sürükle bırak ile taşıma, ızgaraya yapışma, çoğaltma</li>
+              <li>Tek dosyalık HTML dışa aktarma ve /play oynatıcısı</li>
+              <li>Nesne scriptlerinde @property ve yaşam döngüsü düzeltmeleri</li>
+              <li>Platformer ve zindan şablonları</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+
+      <footer className="site-inner flex flex-wrap items-center justify-between gap-4 py-8 text-[15px] text-[var(--ink-soft)]">
+        <span>Nimble Engine {VERSION}, MIT lisansı ile.</span>
+        <span className="flex gap-6">
+          <Link href="/start">Editör</Link>
+          <Link href="/play?demo=dungeon">Zindan demosunu oyna</Link>
+        </span>
+      </footer>
     </div>
-  );
-}
-
-function ModeButton({ mode, icon, title, desc, defaultSelected }: {
-  mode: string; icon: string; title: string; desc: string; defaultSelected?: boolean;
-}) {
-  const [selected, setSelected] = useState(defaultSelected || false);
-
-  return (
-    <button
-      data-mode={mode}
-      className={`flex-1 p-4 rounded-lg border-2 cursor-pointer transition-all ${
-        selected
-          ? 'border-accent bg-surface'
-          : 'border-border bg-surface-alt hover:bg-surface'
-      }`}
-      onClick={(e) => {
-        document.querySelectorAll('[data-mode]').forEach(el => {
-          el.className = el.className.replace('border-accent', 'border-border').replace('bg-surface ', 'bg-surface-alt ');
-        });
-        const target = e.currentTarget as HTMLElement;
-        target.className = target.className.replace('border-border', 'border-accent').replace('bg-surface-alt', 'bg-surface');
-        setSelected(true);
-      }}
-    >
-      <div className="text-2xl mb-2">{icon}</div>
-      <div className="text-xs font-medium text-text-primary">{title}</div>
-      <div className="text-[10px] text-text-muted mt-1">{desc}</div>
-    </button>
   );
 }

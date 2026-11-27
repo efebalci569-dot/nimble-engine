@@ -1,12 +1,16 @@
 {
   "name": "nimble-engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "build:runtime": "node scripts/build-runtime.mjs",
+    "predev": "node scripts/build-runtime.mjs",
+    "prebuild": "node scripts/build-runtime.mjs",
+    "pack": "node scripts/pack-release.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
@@ -23,6 +27,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/uuid": "^10.0.0",
+    "esbuild": "^0.25.12",
     "eslint": "^9",
     "eslint-config-next": "16.3.2",
     "tailwindcss": "^4",

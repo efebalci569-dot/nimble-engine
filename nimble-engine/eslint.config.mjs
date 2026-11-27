@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Paketlenmiş runtime (npm run build:runtime çıktısı)
+    "public/runtime/**",
   ]),
 ]);
 

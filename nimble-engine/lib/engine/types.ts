@@ -1,3 +1,5 @@
+import { LIBRARY_SCRIPTS } from './script-library';
+
 export interface Vector2 { x: number; y: number; }
 export interface Transform { position: Vector2; rotation: number; scale: Vector2; }
 export interface AnimationClip { name: string; frames: number[]; frameRate: number; loop: boolean; }
@@ -34,10 +36,32 @@ export interface Scene {
   backgroundColor: string;
   cameraPosition: Vector2;
   cameraZoom: number;
+  /** Nimble 0.2+: piksel sanat, fizik, ışık ve post-efekt ayarları (opsiyonel, varsayılanlar getSceneSettings ile doldurulur) */
+  settings?: Partial<SceneSettings>;
+}
+
+export interface SceneSettings {
+  /** Oyun modunda sanal çözünürlükte çiz, tam sayı ölçekle büyüt (keskin pikseller) */
+  pixelPerfect: boolean;
+  /** Sanal oyun çözünürlüğü (ör. 320x180) */
+  resolution: Vector2;
+  /** Fizik yerçekimi (piksel/sn²) */
+  gravity: number;
+  /** Ortam ışığı: 1 = tam aydınlık, 0 = zifiri karanlık */
+  ambientLight: number;
+  ambientColor: string;
+  scanlines: boolean;
+  vignette: boolean;
+  showColliders: boolean;
+  showFps: boolean;
+  snapToGrid: boolean;
+  gridSize: number;
+  /** Top-down oyunlar için: nesneleri Y konumuna göre sırala */
+  ySort: boolean;
 }
 
 export type ProjectMode = 'block' | 'code' | 'hybrid';
-export type AssetType = 'folder' | 'js' | 'nimble' | 'sprite' | 'scene';
+export type AssetType = 'folder' | 'js' | 'nimble' | 'sprite' | 'scene' | 'sound' | 'audio';
 
 export interface ScriptProperty {
   name: string;
@@ -57,6 +81,8 @@ export interface AssetFolder {
   children: string[];
   content?: string;
   scriptProperties?: ScriptProperty[];
+  /** Ek meta veri (ör. içe aktarılan PNG için frameWidth / frameHeight) */
+  meta?: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -82,7 +108,55 @@ export const DEFAULT_COMPONENTS: Record<string, GameComponent> = {
   AnimationPlayer: { type: 'AnimationPlayer', enabled: true, properties: { clips: [] as AnimationClip[], currentClip: null, playing: false, speed: 1 } },
   Rigidbody: { type: 'Rigidbody', enabled: true, properties: { mass: 1, gravityScale: 1, isKinematic: false, velocity: { x: 0, y: 0 } as Vector2 } },
   BoxCollider: { type: 'BoxCollider', enabled: true, properties: { offset: { x: 0, y: 0 } as Vector2, size: { x: 1, y: 1 } as Vector2, isTrigger: false } },
+  // ── Nimble 0.2 bileşenleri ──
+  Tilemap: { type: 'Tilemap', enabled: true, properties: { tilesetId: null, tileSize: 16, cols: 20, rows: 12, data: [] as number[], solid: true, color: '#5b6ee1' } },
+  ParticleEmitter: { type: 'ParticleEmitter', enabled: true, properties: { emitting: true, rate: 20, lifetime: 1, speed: 60, spread: 360, angle: -90, gravity: 0, startSize: 3, endSize: 0, startColor: '#ffd23f', endColor: '#ff4f4f', maxParticles: 300 } },
+  Camera2D: { type: 'Camera2D', enabled: true, properties: { zoom: 1, follow: '', smoothing: 6, offset: { x: 0, y: 0 } as Vector2, useBounds: false, boundsMin: { x: -1000, y: -1000 } as Vector2, boundsMax: { x: 1000, y: 1000 } as Vector2 } },
+  Light2D: { type: 'Light2D', enabled: true, properties: { radius: 96, color: '#ffd9a0', intensity: 1, flicker: 0.05 } },
+  Text: { type: 'Text', enabled: true, properties: { text: 'Merhaba', color: '#ffffff', size: 2, align: 'center', shadow: true } },
+  AudioSource: { type: 'AudioSource', enabled: true, properties: { sound: '', playOnStart: false, loop: false, volume: 1 } },
 };
+
+/** Inspector'da "Bileşen Ekle" menüsünde gösterilen bileşenler */
+export const ADDABLE_COMPONENTS: { type: string; label: string; desc: string }[] = [
+  { type: 'SpriteRenderer', label: 'Sprite Renderer', desc: 'Sprite / şekil çizer' },
+  { type: 'AnimationPlayer', label: 'Animation Player', desc: 'Kare animasyonları' },
+  { type: 'Rigidbody', label: 'Rigidbody', desc: 'Yerçekimi ve hız' },
+  { type: 'BoxCollider', label: 'Box Collider', desc: 'Çarpışma kutusu' },
+  { type: 'Tilemap', label: 'Tilemap', desc: 'Karo haritası (seviye)' },
+  { type: 'ParticleEmitter', label: 'Particle Emitter', desc: 'Parçacık efekti' },
+  { type: 'Camera2D', label: 'Camera 2D', desc: 'Oyun kamerası' },
+  { type: 'Light2D', label: 'Light 2D', desc: 'Noktasal ışık' },
+  { type: 'Text', label: 'Text', desc: 'Piksel yazı' },
+  { type: 'AudioSource', label: 'Audio Source', desc: 'Ses kaynağı' },
+];
+
+export const DEFAULT_SCENE_SETTINGS: SceneSettings = {
+  pixelPerfect: true,
+  resolution: { x: 320, y: 180 },
+  gravity: 900,
+  ambientLight: 1,
+  ambientColor: '#0b0b1a',
+  scanlines: false,
+  vignette: false,
+  showColliders: false,
+  showFps: false,
+  snapToGrid: false,
+  gridSize: 16,
+  ySort: false,
+};
+
+export function getSceneSettings(scene: Scene | null | undefined): SceneSettings {
+  return { ...DEFAULT_SCENE_SETTINGS, ...(scene?.settings || {}) };
+}
+
+/** Nesne ismine göre otomatik eklenen ekstra bileşenler (Metin, Kamera, Işık) */
+export function extraComponentsForName(name: string): GameComponent[] {
+  if (name === 'Metin') return [structuredClone(DEFAULT_COMPONENTS.Text)];
+  if (name === 'Kamera') return [structuredClone(DEFAULT_COMPONENTS.Camera2D)];
+  if (name === 'Işık') return [structuredClone(DEFAULT_COMPONENTS.Light2D)];
+  return [];
+}
 
 export function createGameObject(name: string, parent?: string | null, offsetX = 0, offsetY = 0): GameObject {
   return {
@@ -91,6 +165,7 @@ export function createGameObject(name: string, parent?: string | null, offsetX =
     components: [
       { type: 'SpriteRenderer', enabled: true, properties: { color: OBJECT_COLORS[name] || '#4a9eff', spriteId: null, flipX: false, flipY: false, opacity: 1, sortingOrder: 0 } },
       structuredClone(DEFAULT_COMPONENTS.AnimationPlayer),
+      ...extraComponentsForName(name),
     ],
     children: [], parent: parent ?? null, scriptBindings: [],
   };
@@ -273,6 +348,12 @@ export function createDefaultProject(name: string, mode: ProjectMode): Project {
   hazirAssets[playerMovementId] = createScriptAsset(playerMovementId, 'PlayerMovement.js', playerMovementContent, PLAYER_MOVEMENT_PROPS, hazirFolderId);
   hazirAssets[enemyAiId] = createScriptAsset(enemyAiId, 'EnemyAI.js', enemyAiContent, ENEMY_AI_PROPS, hazirFolderId);
   hazirAssets[cameraFollowId] = createScriptAsset(cameraFollowId, 'CameraFollow.js', cameraFollowContent, CAMERA_FOLLOW_PROPS, hazirFolderId);
+  // Nimble 0.2: ek hazır scriptler (@property satırları Inspector'da otomatik görünür)
+  for (const [scriptName, source] of Object.entries(LIBRARY_SCRIPTS)) {
+    const id = crypto.randomUUID();
+    hazirAssets[id] = { id, name: scriptName, type: 'js', parentId: hazirFolderId, children: [], content: source, createdAt: new Date().toISOString() };
+    hazirAssets[hazirFolderId].children.push(id);
+  }
 
   return {
     id: crypto.randomUUID(), name, mode,

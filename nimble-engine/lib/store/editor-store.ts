@@ -1,9 +1,13 @@
 import { create } from 'zustand';
-import type { Project, Scene, GameObject, ProjectMode, AssetFolder, AssetType, ScriptBinding } from '@/lib/engine/types';
-import { createDefaultProject, createGameObject } from '@/lib/engine/types';
+import type { Project, Scene, GameObject, ProjectMode, AssetFolder, AssetType, ScriptBinding, SceneSettings } from '@/lib/engine/types';
+import { createDefaultProject, createGameObject, createDefaultScene, DEFAULT_COMPONENTS } from '@/lib/engine/types';
+import { resizeTileData, readTilemap } from '@/lib/engine/physics';
+import { createTemplateProject, type TemplateId } from '@/lib/engine/templates';
+import { createObjectPreset, PRESET_SCRIPTS, type ObjectPresetId } from '@/lib/engine/presets';
+import { parseScriptPropertyValues } from '@/lib/engine/script-runtime';
 import type { Node, Edge } from '@xyflow/react';
 
-export type EditorTab = 'code' | 'block' | 'console';
+export type EditorTab = 'code' | 'block' | 'console' | 'pixel' | 'sound' | 'api';
 
 interface ConsoleMessage { type: 'log' | 'warn' | 'error'; text: string; time: string; }
 interface PanelVisibility { hierarchy: boolean; inspector: boolean; bottom: boolean; project: boolean; }
@@ -29,6 +33,28 @@ interface EditorState {
 
   activeBlockNodes: Node[];
   activeBlockEdges: Edge[];
+
+  // ── Nimble 0.2 ──
+  activeSpriteId: string | null;
+  tileBrush: number;
+  setTileBrush: (v: number) => void;
+  openSprite: (assetId: string | null) => void;
+  createProjectFromTemplate: (template: TemplateId) => void;
+  importProjectJson: (json: string) => boolean;
+  addScene: (name?: string) => void;
+  duplicateScene: (sceneId: string) => void;
+  renameScene: (sceneId: string, name: string) => void;
+  deleteScene: (sceneId: string) => void;
+  updateSceneSettings: (patch: Partial<SceneSettings>) => void;
+  addComponent: (objectId: string, type: string) => void;
+  removeComponent: (objectId: string, type: string) => void;
+  setObjectTag: (objectId: string, tag: string) => void;
+  setObjectParent: (objectId: string, parentId: string | null) => void;
+  paintTiles: (objectId: string, cells: { c: number; r: number }[], value: number) => void;
+  resizeTilemap: (objectId: string, cols: number, rows: number) => void;
+  addObjectPreset: (preset: ObjectPresetId) => void;
+  updateAssetMeta: (id: string, meta: Record<string, unknown>) => void;
+  findOrCreateFolder: (name: string) => string;
 
   createProject: (name: string, mode: ProjectMode) => void;
   saveProject: () => void;
@@ -78,6 +104,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   panelVisibility: { hierarchy: true, inspector: true, bottom: true, project: true },
   undoStack: [], redoStack: [], dragMode: 'select', cameraZoomDisplay: 100,
   activeBlockNodes: [], activeBlockEdges: [],
+  activeSpriteId: null, tileBrush: 1,
 
   createProject: (name, mode) => {
     const project = createDefaultProject(name, mode);
@@ -120,8 +147,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         if (!asset.content) asset.content = '';
       }
       const scene = project.scenes.find(s => s.id === project.activeSceneId) ?? project.scenes[0];
-      for (const obj of Object.values(scene?.objects || {})) {
-        if (!obj.scriptBindings) obj.scriptBindings = [];
+      for (const sc of project.scenes) {
+        for (const obj of Object.values(sc?.objects || {})) {
+          if (!obj.scriptBindings) obj.scriptBindings = [];
+        }
       }
       const mainJs = Object.values(project.assets).find(a => a.type === 'js');
       set({
@@ -185,9 +214,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   duplicateObject: (id) => {
-    const { activeScene } = get();
-    if (!activeScene) return;
-    const obj = activeScene.objects[id]; if (obj) get().addObject(obj.name + ' (Kopya)');
+    const { activeScene, project } = get();
+    if (!activeScene || !project) return;
+    const obj = activeScene.objects[id]; if (!obj) return;
+    get().pushHistory();
+    // Nimble 0.2: bileşenler ve scriptlerle birlikte tam kopya
+    const clone: GameObject = { ...structuredClone(obj), id: crypto.randomUUID(), name: obj.name + ' (Kopya)', children: [], parent: obj.parent };
+    clone.transform.position = { x: obj.transform.position.x + 16, y: obj.transform.position.y + 16 };
+    const us = { ...activeScene, objects: { ...activeScene.objects, [clone.id]: clone } };
+    if (obj.parent && us.objects[obj.parent]) us.objects[obj.parent] = { ...us.objects[obj.parent], children: [...us.objects[obj.parent].children, clone.id] };
+    else us.rootObjects = [...us.rootObjects, clone.id];
+    set({ activeScene: us, project: { ...project, scenes: project.scenes.map(s => s.id === us.id ? us : s) }, activeObjectId: clone.id });
   },
 
   renameObject: (id, name) => {
@@ -229,7 +266,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return;
     }
     
-    const comps = obj.components.map(c => c.type !== componentType ? c : { ...c, properties: { ...c.properties, [prop]: value } });
+    const comps = obj.components.map(c => c.type !== componentType ? c
+      : prop === 'enabled' ? { ...c, enabled: !!value } // bileşen aç/kapa düğmesi
+      : { ...c, properties: { ...c.properties, [prop]: value } });
     const us = { ...activeScene, objects: { ...activeScene.objects, [objectId]: { ...obj, components: comps } } };
     set({ activeScene: us, project: { ...project, scenes: project.scenes.map(s => s.id === us.id ? us : s) } });
   },
@@ -247,6 +286,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       for (const prop of asset.scriptProperties) {
         defaultProps[prop.name] = prop.defaultValue;
       }
+    } else if (asset?.type === 'js') {
+      Object.assign(defaultProps, parseScriptPropertyValues(asset.content || ''));
     }
     
     const binding: ScriptBinding = { scriptId, scriptType, properties: defaultProps };
@@ -405,5 +446,175 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const { project } = get(); if (!project) return;
     const assets = { ...project.assets, [id]: { ...project.assets[id], content } };
     set({ project: { ...project, assets } });
+  },
+
+  // ══════════════════════════════════════════
+  //  Nimble 0.2 eylemleri
+  // ══════════════════════════════════════════
+
+  setTileBrush: (v) => set({ tileBrush: Math.max(0, Math.floor(v)) }),
+
+  openSprite: (assetId) => set({ activeSpriteId: assetId, editorTab: 'pixel' }),
+
+  createProjectFromTemplate: (template) => {
+    const project = createTemplateProject(template);
+    const mainJs = Object.values(project.assets).find(a => a.type === 'js' && a.name === 'main.js') ?? Object.values(project.assets).find(a => a.type === 'js');
+    set({
+      project, activeScene: project.scenes.find(s => s.id === project.activeSceneId) ?? project.scenes[0], showNewProjectModal: false,
+      scriptContent: mainJs?.content ?? '', activeScriptId: mainJs?.id ?? null, activeScriptName: mainJs?.name ?? 'main.js',
+      undoStack: [], redoStack: [], consoleMessages: [], activeObjectId: null,
+      activeBlockNodes: [], activeBlockEdges: [], blockScriptContent: '', activeSpriteId: null,
+    });
+    get().addConsoleMessage('log', `"${project.name}" şablonu oluşturuldu — ▶ Çalıştır ile oynayın`);
+  },
+
+  importProjectJson: (json) => {
+    try {
+      const parsed = JSON.parse(json) as Project;
+      if (!parsed.scenes?.length) throw new Error('geçersiz');
+      localStorage.setItem('nimble-project', JSON.stringify(parsed));
+      return get().loadProject();
+    } catch { get().addConsoleMessage('error', 'Geçersiz .nimble dosyası'); return false; }
+  },
+
+  addScene: (name) => {
+    const { project } = get(); if (!project) return;
+    const scene = createDefaultScene(name || `Sahne ${project.scenes.length + 1}`);
+    scene.settings = { ...(get().activeScene?.settings || {}) };
+    set({ project: { ...project, scenes: [...project.scenes, scene], activeSceneId: scene.id }, activeScene: scene, activeObjectId: null, undoStack: [], redoStack: [] });
+    get().addConsoleMessage('log', `"${scene.name}" sahnesi eklendi`);
+  },
+
+  duplicateScene: (sceneId) => {
+    const { project } = get(); if (!project) return;
+    const src = project.scenes.find(s => s.id === sceneId); if (!src) return;
+    const copy: Scene = { ...structuredClone(src), id: crypto.randomUUID(), name: src.name + ' (Kopya)' };
+    set({ project: { ...project, scenes: [...project.scenes, copy], activeSceneId: copy.id }, activeScene: copy, activeObjectId: null });
+  },
+
+  renameScene: (sceneId, name) => {
+    const { project, activeScene } = get(); if (!project) return;
+    const scenes = project.scenes.map(s => s.id === sceneId ? { ...s, name } : s);
+    set({ project: { ...project, scenes }, activeScene: activeScene?.id === sceneId ? scenes.find(s => s.id === sceneId)! : activeScene });
+  },
+
+  deleteScene: (sceneId) => {
+    const { project, activeScene } = get(); if (!project || project.scenes.length <= 1) return;
+    const scenes = project.scenes.filter(s => s.id !== sceneId);
+    const next = activeScene?.id === sceneId ? scenes[0] : activeScene!;
+    set({ project: { ...project, scenes, activeSceneId: next.id }, activeScene: next, activeObjectId: null });
+  },
+
+  updateSceneSettings: (patch) => {
+    const { activeScene, project } = get();
+    if (!activeScene || !project) return;
+    const us = { ...activeScene, settings: { ...(activeScene.settings || {}), ...patch } };
+    set({ activeScene: us, project: { ...project, scenes: project.scenes.map(s => s.id === us.id ? us : s) } });
+  },
+
+  addComponent: (objectId, type) => {
+    const { activeScene, project } = get();
+    if (!activeScene || !project) return;
+    const obj = activeScene.objects[objectId]; if (!obj || obj.components.some(c => c.type === type)) return;
+    const def = DEFAULT_COMPONENTS[type]; if (!def) return;
+    get().pushHistory();
+    const c = structuredClone(def);
+    if (type === 'Tilemap') {
+      const tm = readTilemap(c.properties);
+      c.properties.data = new Array(tm.cols * tm.rows).fill(0);
+    }
+    const us = { ...activeScene, objects: { ...activeScene.objects, [objectId]: { ...obj, components: [...obj.components, c] } } };
+    set({ activeScene: us, project: { ...project, scenes: project.scenes.map(s => s.id === us.id ? us : s) } });
+  },
+
+  removeComponent: (objectId, type) => {
+    const { activeScene, project } = get();
+    if (!activeScene || !project) return;
+    const obj = activeScene.objects[objectId]; if (!obj) return;
+    get().pushHistory();
+    const us = { ...activeScene, objects: { ...activeScene.objects, [objectId]: { ...obj, components: obj.components.filter(c => c.type !== type) } } };
+    set({ activeScene: us, project: { ...project, scenes: project.scenes.map(s => s.id === us.id ? us : s) } });
+  },
+
+  setObjectTag: (objectId, tag) => {
+    const { activeScene, project } = get();
+    if (!activeScene || !project) return;
+    const obj = activeScene.objects[objectId]; if (!obj) return;
+    const us = { ...activeScene, objects: { ...activeScene.objects, [objectId]: { ...obj, tag } } };
+    set({ activeScene: us, project: { ...project, scenes: project.scenes.map(s => s.id === us.id ? us : s) } });
+  },
+
+  setObjectParent: (objectId, parentId) => {
+    const { activeScene, project } = get();
+    if (!activeScene || !project || objectId === parentId) return;
+    const obj = activeScene.objects[objectId]; if (!obj) return;
+    let p = parentId ? activeScene.objects[parentId] : undefined;
+    while (p) { if (p.id === objectId) return; p = p.parent ? activeScene.objects[p.parent] : undefined; }
+    get().pushHistory();
+    const objects = { ...activeScene.objects };
+    if (obj.parent && objects[obj.parent]) objects[obj.parent] = { ...objects[obj.parent], children: objects[obj.parent].children.filter(c => c !== objectId) };
+    let rootObjects = activeScene.rootObjects.filter(r => r !== objectId);
+    if (parentId && objects[parentId]) objects[parentId] = { ...objects[parentId], children: [...objects[parentId].children, objectId] };
+    else rootObjects = [...rootObjects, objectId];
+    objects[objectId] = { ...obj, parent: parentId && objects[parentId] ? parentId : null };
+    const us = { ...activeScene, objects, rootObjects };
+    set({ activeScene: us, project: { ...project, scenes: project.scenes.map(s => s.id === us.id ? us : s) } });
+  },
+
+  paintTiles: (objectId, cells, value) => {
+    const { activeScene, project } = get();
+    if (!activeScene || !project || !cells.length) return;
+    const obj = activeScene.objects[objectId]; if (!obj) return;
+    const comps = obj.components.map(c => {
+      if (c.type !== 'Tilemap') return c;
+      const tm = readTilemap(c.properties);
+      const data = tm.data.length === tm.cols * tm.rows ? [...tm.data] : Array.from({ length: tm.cols * tm.rows }, (_, i) => tm.data[i] || 0);
+      for (const { c: cc, r } of cells) if (cc >= 0 && r >= 0 && cc < tm.cols && r < tm.rows) data[r * tm.cols + cc] = value;
+      return { ...c, properties: { ...c.properties, data } };
+    });
+    const us = { ...activeScene, objects: { ...activeScene.objects, [objectId]: { ...obj, components: comps } } };
+    set({ activeScene: us, project: { ...project, scenes: project.scenes.map(s => s.id === us.id ? us : s) } });
+  },
+
+  resizeTilemap: (objectId, cols, rows) => {
+    const { activeScene, project } = get();
+    if (!activeScene || !project) return;
+    const obj = activeScene.objects[objectId]; if (!obj) return;
+    get().pushHistory();
+    const comps = obj.components.map(c => {
+      if (c.type !== 'Tilemap') return c;
+      const tm = readTilemap(c.properties);
+      const nc = Math.max(1, Math.min(512, Math.floor(cols))), nr = Math.max(1, Math.min(512, Math.floor(rows)));
+      return { ...c, properties: { ...c.properties, cols: nc, rows: nr, data: resizeTileData(tm.data, tm.cols, tm.rows, nc, nr) } };
+    });
+    const us = { ...activeScene, objects: { ...activeScene.objects, [objectId]: { ...obj, components: comps } } };
+    set({ activeScene: us, project: { ...project, scenes: project.scenes.map(s => s.id === us.id ? us : s) } });
+  },
+
+  addObjectPreset: (preset) => {
+    const { activeScene, project } = get();
+    if (!activeScene || !project) return;
+    get().pushHistory();
+    const cam = activeScene.cameraPosition;
+    const obj = createObjectPreset(preset, Math.round(cam.x), Math.round(cam.y));
+    const scriptName = PRESET_SCRIPTS[preset];
+    const scriptAsset = scriptName ? Object.values(project.assets).find(a => a.type === 'js' && a.name === scriptName) : undefined;
+    if (scriptAsset) obj.scriptBindings.push({ scriptId: scriptAsset.id, scriptType: 'js', properties: parseScriptPropertyValues(scriptAsset.content || '') });
+    const us = { ...activeScene, objects: { ...activeScene.objects, [obj.id]: obj }, rootObjects: [...activeScene.rootObjects, obj.id] };
+    set({ activeScene: us, project: { ...project, scenes: project.scenes.map(s => s.id === us.id ? us : s) }, activeObjectId: obj.id });
+    get().addConsoleMessage('log', `"${obj.name}" eklendi`);
+  },
+
+  updateAssetMeta: (id, meta) => {
+    const { project } = get(); if (!project || !project.assets[id]) return;
+    const assets = { ...project.assets, [id]: { ...project.assets[id], meta: { ...(project.assets[id].meta || {}), ...meta } } };
+    set({ project: { ...project, assets } });
+  },
+
+  findOrCreateFolder: (name) => {
+    const { project } = get(); if (!project) return '';
+    const existing = Object.values(project.assets).find(a => a.type === 'folder' && a.name === name && !a.parentId);
+    if (existing) return existing.id;
+    return get().createAsset(name, 'folder', null);
   },
 }));
