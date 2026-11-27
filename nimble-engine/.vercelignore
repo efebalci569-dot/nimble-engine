@@ -1,0 +1,8 @@
+# Vercel'e yalnızca web sitesinin kaynak kodu gider.
+# Masaüstü paketi (Electron, exe'ler, kopyalanmış sunucu) ve yerel derleme çıktıları gönderilmez.
+desktop/
+node_modules/
+.next/
+public/monaco/
+tsconfig.tsbuildinfo
+*.log
