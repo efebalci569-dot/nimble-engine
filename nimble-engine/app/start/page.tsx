@@ -107,7 +107,7 @@ export default function Home() {
       </div>
 
       <div className="absolute bottom-6 text-xs text-text-muted">
-        v0.2.0 — Nimble Engine · <Link href="/" className="hover:text-text-secondary">Web sitesi</Link>
+        v0.3.0 — Nimble Engine · <Link href="/" className="hover:text-text-secondary">Web sitesi</Link>
       </div>
 
       {showNewProjectModal && (

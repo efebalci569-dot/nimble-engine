@@ -61,7 +61,7 @@ export interface SceneSettings {
 }
 
 export type ProjectMode = 'block' | 'code' | 'hybrid';
-export type AssetType = 'folder' | 'js' | 'nimble' | 'sprite' | 'scene' | 'sound' | 'audio';
+export type AssetType = 'folder' | 'js' | 'nimble' | 'sprite' | 'scene' | 'sound' | 'audio' | 'map';
 
 export interface ScriptProperty {
   name: string;

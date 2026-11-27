@@ -12,7 +12,7 @@ await build({
   target: 'es2019',
   minify: true,
   legalComments: 'none',
-  banner: { js: '/* Nimble Engine Runtime v0.2.0 — MIT */' },
+  banner: { js: '/* Nimble Engine Runtime v0.3.0 — MIT */' },
   outfile,
 });
 console.log(`✓ ${outfile} (${(statSync(outfile).size / 1024).toFixed(1)} KB)`);

@@ -16,7 +16,7 @@ export async function buildGameHtml(project: Project): Promise<string> {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="generator" content="Nimble Engine 0.2">
+<meta name="generator" content="Nimble Engine 0.3">
 <title>${title}</title>
 <style>
   html,body{margin:0;height:100%;background:#0f0e17;overflow:hidden}

@@ -5,6 +5,12 @@ import { resizeTileData, readTilemap } from '@/lib/engine/physics';
 import { createTemplateProject, type TemplateId } from '@/lib/engine/templates';
 import { createObjectPreset, PRESET_SCRIPTS, type ObjectPresetId } from '@/lib/engine/presets';
 import { parseScriptPropertyValues } from '@/lib/engine/script-runtime';
+import { parseSpriteContent } from '@/lib/engine/assets';
+import { parseMapContent, CHARACTER_CLIPS } from '@/lib/engine/generators';
+import { buildMapObjects, isFromMap } from '@/lib/engine/map-builder';
+import { LIBRARY_SCRIPTS } from '@/lib/engine/script-library';
+
+export type StudioTab = 'pixel' | 'paint' | 'character' | 'map';
 import type { Node, Edge } from '@xyflow/react';
 
 export type EditorTab = 'code' | 'block' | 'console' | 'pixel' | 'sound' | 'api';
@@ -56,6 +62,15 @@ interface EditorState {
   updateAssetMeta: (id: string, meta: Record<string, unknown>) => void;
   findOrCreateFolder: (name: string) => string;
 
+  // ── Nimble Stüdyo ──
+  studioOpen: boolean;
+  studioTab: StudioTab;
+  studioAssetId: string | null;
+  openStudio: (tab?: StudioTab, assetId?: string | null) => void;
+  closeStudio: () => void;
+  applyMapToScene: (mapAssetId: string) => number;
+  addCharacterToScene: (spriteId: string, mode: 'platformer' | 'topdown' | 'sprite') => void;
+
   createProject: (name: string, mode: ProjectMode) => void;
   saveProject: () => void;
   loadProject: () => boolean;
@@ -105,6 +120,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   undoStack: [], redoStack: [], dragMode: 'select', cameraZoomDisplay: 100,
   activeBlockNodes: [], activeBlockEdges: [],
   activeSpriteId: null, tileBrush: 1,
+  studioOpen: false, studioTab: 'character', studioAssetId: null,
 
   createProject: (name, mode) => {
     const project = createDefaultProject(name, mode);
@@ -454,7 +470,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setTileBrush: (v) => set({ tileBrush: Math.max(0, Math.floor(v)) }),
 
-  openSprite: (assetId) => set({ activeSpriteId: assetId, editorTab: 'pixel' }),
+  openSprite: (assetId) => {
+    // Serbest çizimle yapılmış (PNG) sprite'lar Stüdyo'nun çizim bölümünde açılır
+    const asset = assetId ? get().project?.assets[assetId] : undefined;
+    if (asset && parseSpriteContent(asset.content)?.kind === 'image') { get().openStudio('paint', assetId); return; }
+    set({ activeSpriteId: assetId, editorTab: 'pixel' });
+  },
 
   createProjectFromTemplate: (template) => {
     const project = createTemplateProject(template);
@@ -616,5 +637,82 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const existing = Object.values(project.assets).find(a => a.type === 'folder' && a.name === name && !a.parentId);
     if (existing) return existing.id;
     return get().createAsset(name, 'folder', null);
+  },
+
+  // ══════════════════════════════════════════
+  //  Nimble Stüdyo
+  // ══════════════════════════════════════════
+
+  openStudio: (tab, assetId) => set(s => ({
+    studioOpen: true,
+    studioTab: tab ?? s.studioTab,
+    studioAssetId: assetId !== undefined ? assetId : s.studioAssetId,
+    ...(tab === 'pixel' && assetId ? { activeSpriteId: assetId } : {}),
+    isPlaying: false,
+  })),
+
+  closeStudio: () => set({ studioOpen: false }),
+
+  applyMapToScene: (mapAssetId) => {
+    const st = get();
+    const asset = st.project?.assets[mapAssetId];
+    const map = parseMapContent(asset?.content);
+    if (!st.project || !st.activeScene || !asset || !map) return 0;
+    st.pushHistory();
+
+    const ensureSprite = (name: string, data: unknown) => {
+      const found = Object.values(get().project!.assets).find(a => a.type === 'sprite' && a.name === name);
+      if (found) return found.id;
+      return get().createAsset(name, 'sprite', get().findOrCreateFolder('Sprites'), JSON.stringify(data));
+    };
+    const ensureScript = (name: string, source: string) => {
+      const found = Object.values(get().project!.assets).find(a => a.type === 'js' && a.name === name);
+      if (found) return { id: found.id, content: found.content || '' };
+      const id = get().createAsset(name, 'js', get().findOrCreateFolder('Hazır Kodlar'), source || LIBRARY_SCRIPTS[name] || '');
+      return { id, content: source };
+    };
+    const scenes = st.project.scenes;
+    const idx = scenes.findIndex(s => s.id === st.activeScene!.id);
+    const nextScene = scenes[idx + 1]?.name ?? st.activeScene.name;
+    const remaining = Object.values(st.activeScene.objects).filter(o => !isFromMap(o, mapAssetId));
+    const hasCamera = remaining.some(o => o.components.some(c => c.type === 'Camera2D'));
+
+    const objs = buildMapObjects({ map, mapId: mapAssetId, mapName: asset.name.replace(/\.[^.]+$/, ''), nextScene, ensureSprite, ensureScript, hasCamera });
+
+    // createAsset proje nesnesini değiştirdi: güncel durumu yeniden oku
+    const { project, activeScene } = get();
+    if (!project || !activeScene) return 0;
+    const removed = new Set(Object.values(activeScene.objects).filter(o => isFromMap(o, mapAssetId)).map(o => o.id));
+    const objects = Object.fromEntries(Object.entries(activeScene.objects).filter(([id]) => !removed.has(id)));
+    for (const o of objs) objects[o.id] = o;
+    const rootObjects = [...objs.filter(o => o.components.some(c => c.type === 'Tilemap')).map(o => o.id), ...activeScene.rootObjects.filter(id => !removed.has(id)), ...objs.filter(o => !o.components.some(c => c.type === 'Tilemap')).map(o => o.id)];
+    let us: Scene = { ...activeScene, objects, rootObjects };
+    if (map.kind === 'topdown') us = { ...us, settings: { ...(us.settings || {}), gravity: 0, ySort: true } };
+    set({ activeScene: us, project: { ...project, scenes: project.scenes.map(s => s.id === us.id ? us : s) }, activeObjectId: null });
+    get().addConsoleMessage('log', `"${asset.name}" sahneye uygulandı — ${objs.length} nesne. ▶ Çalıştır ile oynayın`);
+    return objs.length;
+  },
+
+  addCharacterToScene: (spriteId, mode) => {
+    const { project, activeScene } = get();
+    if (!project || !activeScene) return;
+    const sprite = project.assets[spriteId];
+    get().addObjectPreset(mode === 'topdown' ? 'topdown-player' : mode === 'platformer' ? 'platformer-player' : 'text');
+    const st = get();
+    const id = st.activeObjectId;
+    const obj = id ? st.activeScene?.objects[id] : undefined;
+    if (!obj || !st.activeScene || !st.project) return;
+    const comps = obj.components
+      .filter(c => !(mode === 'sprite' && c.type === 'Text'))
+      .map(c => {
+        if (c.type === 'SpriteRenderer') return { ...c, enabled: true, properties: { ...c.properties, spriteId, frame: 0, sortingOrder: 5 } };
+        if (c.type === 'AnimationPlayer') return { ...c, properties: { ...c.properties, clips: structuredClone(CHARACTER_CLIPS), currentClip: 'idle', playing: true } };
+        if (c.type === 'BoxCollider' && mode === 'platformer') return { ...c, properties: { ...c.properties, size: { x: 0.5, y: 0.8 }, offset: { x: 0, y: 1.5 } } };
+        if (c.type === 'BoxCollider' && mode === 'topdown') return { ...c, properties: { ...c.properties, size: { x: 0.5, y: 0.35 }, offset: { x: 0, y: 5 } } };
+        return c;
+      });
+    const updated = { ...obj, name: mode === 'sprite' ? (sprite?.name || obj.name) : obj.name, components: comps, transform: { ...obj.transform, scale: { x: 1, y: 1 } } };
+    const us = { ...st.activeScene, objects: { ...st.activeScene.objects, [obj.id]: updated } };
+    set({ activeScene: us, project: { ...st.project, scenes: st.project.scenes.map(s => s.id === us.id ? us : s) } });
   },
 }));

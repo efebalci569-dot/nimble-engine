@@ -22,7 +22,7 @@ export interface RuntimeHandle {
   restart: () => void;
 }
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 export function boot(project: Project, opts: BootOptions = {}): RuntimeHandle {
   let canvas = opts.canvas;

@@ -1,4 +1,4 @@
-# Nimble Engine 0.2
+# Nimble Engine 0.3
 
 Tarayıcıda çalışan, 2D **piksel** oyunlar için açık kaynak oyun motoru ve editör.
 
@@ -22,6 +22,15 @@ npm run dev
 | `npm run build` | Runtime + production build |
 | `npm run build:runtime` | `lib/engine/runtime-player.ts` → `public/runtime/nimble-runtime.js` |
 | `npm run pack` | Kaynak kodunu `public/downloads/nimble-engine-<sürüm>.zip` olarak paketler (sitedeki indirme) |
+
+## Nimble Stüdyo (0.3)
+
+Editörde üstteki **✦ Stüdyo** butonu (veya Görünüm / Oluştur menüsü) tam ekran yapım alanını açar. Burada yapılan her şey projeye asset olarak kaydedilir:
+
+- **Karakter Oluşturucu:** ten, saç (6 stil), kıyafet (5 stil), aksesuar (8), renkler → 7 karelik animasyonlu 16×16 sprite (`idle`, `run`, `jump`). Tek tıkla sahneye Platformer / Top-down oyuncusu olarak eklenir.
+- **Harita Oluşturucu:** 6 tema (Çayır, Orman, Zindan, Karlı dağ, Çöl, Volkan) için tileset otomatik üretilir; katmanlı boyama (fırça, silgi, dikdörtgen, kova, damlalık), rastgele platformer / zindan üretimi, oyuncu-para-düşman-bitiş-ışık işaretleri. **Sahneye uygula** ile tilemap katmanları ve gerçek oyun nesnelerine dönüşür; tekrar uygulamak sadece o haritadan gelen nesneleri yeniler. Haritalar `.map` asset'i olarak Proje penceresinde durur.
+- **Piksel Çizim:** piksel editörü, geniş alanda.
+- **Serbest Çizim:** katmanlar, fırça / silgi / çizgi / dikdörtgen / elips / kova / damlalık, keskin piksel modu, görsel içe aktarma. PNG sprite (şerit animasyon için kare genişliği) ya da **piksel sanata çevir** (boyut + renk sayısı) olarak kaydedilir.
 
 ## Motor özellikleri
 

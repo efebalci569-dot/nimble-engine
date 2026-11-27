@@ -17,6 +17,7 @@ export default function EditorToolbar() {
     updateSceneBackground,
     addObjectPreset, createProjectFromTemplate, importProjectJson,
     activeScene, addScene, duplicateScene, deleteScene, setScene, addConsoleMessage,
+    openStudio,
   } = useEditorStore();
 
   const importNimble = () => {
@@ -98,6 +99,11 @@ export default function EditorToolbar() {
       { label: 'Ses Laboratuvarı', action: () => setEditorTab('sound') },
       { label: 'API Başvurusu', action: () => setEditorTab('api') },
       { divider: true },
+      { label: 'Stüdyo: Karakter Oluşturucu', action: () => openStudio('character', null) },
+      { label: 'Stüdyo: Harita Oluşturucu', action: () => openStudio('map') },
+      { label: 'Stüdyo: Piksel Çizim', action: () => openStudio('pixel') },
+      { label: 'Stüdyo: Serbest Çizim', action: () => openStudio('paint', null) },
+      { divider: true },
       { label: 'Konsolu Temizle', action: clearConsole },
     ],
     Oluştur: [
@@ -112,6 +118,9 @@ export default function EditorToolbar() {
       { label: 'Kamera', action: () => addObject('Kamera') },
       { label: 'Işık', action: () => addObject('Işık') },
       { label: 'Boş Nesne', action: () => addObject('Boş Nesne') },
+      { divider: true },
+      { label: 'Karakter Tasarla…', action: () => openStudio('character', null) },
+      { label: 'Harita Tasarla…', action: () => openStudio('map') },
       { divider: true },
       ...presetGroups.map(g => ({ label: g, children: OBJECT_PRESETS.filter(p => p.group === g).map(p => ({ label: p.label, action: () => addObjectPreset(p.id) })) })),
     ],
@@ -146,6 +155,10 @@ export default function EditorToolbar() {
         }`}
       >
         {isPlaying ? '⏹ Durdur' : '▶ Çalıştır'}
+      </button>
+      <button onClick={() => openStudio()} title="Karakter, harita ve çizim stüdyosu"
+        className="h-7 px-2.5 rounded text-[11px] text-text-primary bg-accent/15 hover:bg-accent/25 cursor-pointer transition-colors">
+        ✦ Stüdyo
       </button>
       <button onClick={exportHtml} title="Oyunu tek dosyalık HTML olarak indir"
         className="h-7 px-2.5 rounded text-[11px] text-text-secondary hover:bg-surface-hover hover:text-text-primary cursor-pointer transition-colors">

@@ -10,6 +10,7 @@ import HierarchyPanel from './HierarchyPanel';
 import InspectorPanel from './InspectorPanel';
 import BottomPanel from './BottomPanel';
 import FileExplorer from './FileExplorer';
+import StudioOverlay from '@/components/studio/StudioOverlay';
 import { useResizable } from '@/lib/hooks/use-resizable';
 
 export const engine = new NimbleEngine();
@@ -192,6 +193,7 @@ export default function EditorLayout() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
       if (e.target instanceof HTMLElement && e.target.isContentEditable) return;
       const state = useEditorStore.getState();
+      if (state.studioOpen) return; // Stüdyo kendi kısayollarını yönetir
       if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key === 'Enter')) { e.preventDefault(); state.setIsPlaying(!state.isPlaying); return; }
       if (state.isPlaying) { if (e.key === 'Escape') state.setIsPlaying(false); return; }
       if (e.key === 'Delete' && state.activeObjectId) state.deleteObject(state.activeObjectId);
@@ -228,6 +230,7 @@ export default function EditorLayout() {
 
   return (
     <div className="h-screen w-screen flex flex-col bg-background overflow-hidden select-none">
+      <StudioOverlay />
       <EditorToolbar />
       <div className="flex-1 flex min-h-0">
         {panelVisibility.hierarchy && (

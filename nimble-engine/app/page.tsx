@@ -11,7 +11,7 @@ import './site.css';
 
 const sans = Schibsted_Grotesk({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '700', '800'] });
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 
 export const metadata: Metadata = {
   title: 'Nimble Engine — tarayıcıda 2D piksel oyun motoru',
@@ -28,8 +28,10 @@ function fileSize(rel: string): string {
 }
 
 const FEATURES: { icon: 'hero' | 'coin' | 'slime' | 'tiles' | 'torch' | 'gem' | 'bat' | 'flag'; frame?: number; title: string; text: string }[] = [
-  { icon: 'hero', title: 'Keskin pikseller', text: 'Oyun 320×180 gibi sanal bir çözünürlükte çizilir ve tam sayı katlarıyla büyütülür. Bulanıklaşma yok, titreyen piksel yok. Dahili 5×7 bitmap yazı tipi Türkçe karakterleri de çizer.' },
-  { icon: 'coin', title: 'Piksel editörü ve animasyon', text: 'Sprite’ları motorun içinde çiz: kalem, kova, çizgi, ayna, onion skin, kareler. PNG sprite sheet içe aktar, animasyon kliplerini Inspector’dan tanımla.' },
+  { icon: 'tiles', frame: 2, title: 'Keskin pikseller', text: 'Oyun 320×180 gibi sanal bir çözünürlükte çizilir ve tam sayı katlarıyla büyütülür. Bulanıklaşma yok, titreyen piksel yok. Dahili 5×7 bitmap yazı tipi Türkçe karakterleri de çizer.' },
+  { icon: 'hero', title: 'Karakter oluşturucu', text: 'Saç, kıyafet, aksesuar ve renkleri seç; koşan, zıplayan, animasyonlu bir karakter saniyeler içinde projene eklensin. İstersen sonra piksel piksel düzenle.' },
+  { icon: 'tiles', frame: 3, title: 'Harita oluşturucu', text: 'Temayı seç, tileset otomatik üretilsin. Rastgele seviye üret ya da kendin boya; oyuncu, para, düşman ve bitiş işaretlerini koy, tek tıkla oynanabilir sahneye dönüştür.' },
+  { icon: 'coin', title: 'Piksel editörü ve animasyon', text: 'Sprite’ları motorun içinde çiz: kalem, kova, ayna, onion skin, kareler. Katmanlı serbest çizim aracıyla düz çizim yap, istersen piksel sanata çevir.' },
   { icon: 'tiles', frame: 0, title: 'Tilemap seviye editörü', text: 'Bir sprite’ı tileset yap, sahneye fırçayla seviye boya. Karolar katı, dekor veya tek yönlü platform olabilir; çarpışma otomatik çalışır.' },
   { icon: 'slime', title: 'Platformer fiziği', text: 'Yerçekimi, AABB çarpışma, tek yönlü platformlar, tetikleyici alanlar ve raycast. Scriptlerde onCollision ve onTrigger ile tepki ver.' },
   { icon: 'torch', title: 'Işık ve parçacıklar', text: 'Ortam karanlığı, titreyen 2D ışıklar, sekiz hazır parçacık efekti, ekran sarsıntısı ve parlama. Tarama çizgisi ve vinyet tek tıkla açılır.' },
@@ -88,7 +90,7 @@ export default function SitePage() {
         <section id="ozellikler" className="site-inner py-20">
           <div className="max-w-[46ch] mb-12">
             <h2>Bir oyunu bitirmek için gerekenler, motorun içinde</h2>
-            <p className="lede">Ayrı bir sprite programı, ses aracı ya da derleme zinciri kurmana gerek yok.</p>
+            <p className="lede">Ayrı bir çizim programı, harita editörü, ses aracı ya da derleme zinciri kurmana gerek yok. Hepsi Stüdyo’da.</p>
           </div>
           <div className="grid gap-x-16 gap-y-10 md:grid-cols-2">
             {FEATURES.map(f => (
@@ -193,8 +195,18 @@ export default function SitePage() {
           <div className="site-inner grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
             <div>
               <h2 style={{ color: 'var(--paper)' }}>{VERSION} sürümünde yeni</h2>
-              <p className="text-[16px]" style={{ color: '#b9b3d6' }}>0.1’deki her özellik yerinde duruyor; bu sürüm üzerine ekliyor.</p>
+              <p className="text-[16px]" style={{ color: '#b9b3d6' }}>Önceki sürümlerdeki her özellik yerinde duruyor; her sürüm üzerine ekliyor.</p>
             </div>
+            <div className="flex flex-col gap-8">
+            <ul className="grid gap-3 sm:grid-cols-2 m-0 pl-5 text-[16px]" style={{ color: '#d8d3ea' }}>
+              <li>Nimble Stüdyo: editörün içinde tam ekran yapım alanı</li>
+              <li>Karakter oluşturucu: 6 saç, 5 kıyafet, 8 aksesuar, animasyonlu çıktı</li>
+              <li>Harita oluşturucu: 6 temalı tileset, katmanlar, rastgele seviye</li>
+              <li>İşaretlerle oyuncu, para, düşman, bitiş ve ışık yerleştirme</li>
+              <li>Serbest çizim: katmanlar, fırça, şekiller, kova, PNG</li>
+              <li>Çizimi piksel sanata çevirme ve renk azaltma</li>
+            </ul>
+            <p className="m-0 text-[15px]" style={{ color: '#b9b3d6' }}>0.2.0 ile gelenler:</p>
             <ul className="grid gap-3 sm:grid-cols-2 m-0 pl-5 text-[16px]" style={{ color: '#d8d3ea' }}>
               <li>Fizik motoru, tek yönlü platformlar ve raycast</li>
               <li>Tilemap bileşeni ve sahnede karo fırçası</li>
@@ -207,6 +219,7 @@ export default function SitePage() {
               <li>Nesne scriptlerinde @property ve yaşam döngüsü düzeltmeleri</li>
               <li>Platformer ve zindan şablonları</li>
             </ul>
+            </div>
           </div>
         </section>
       </main>

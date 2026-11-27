@@ -22,9 +22,11 @@ const TOOLS: { id: Tool; icon: string; label: string; key: string }[] = [
 const SIZES = [8, 16, 24, 32, 48, 64];
 
 export default function PixelEditor() {
-  const { project, activeSpriteId, openSprite, updateAssetContent, createAsset, findOrCreateFolder } = useEditorStore();
+  const { project, activeSpriteId, openSprite, updateAssetContent, createAsset, findOrCreateFolder, openStudio } = useEditorStore();
   const spriteAssets = useMemo(() => (project ? Object.values(project.assets).filter(a => a.type === 'sprite') : []), [project]);
   const asset = activeSpriteId ? project?.assets[activeSpriteId] : undefined;
+  // Serbest çizimle yapılmış PNG sprite'lar burada düzenlenmez (üzerine boş piksel verisi yazılmasın)
+  const isImageAsset = !!asset && parseSpriteContent(asset.content)?.kind === 'image';
 
   const [data, setData] = useState<PixelSpriteData | null>(null);
   const [frame, setFrame] = useState(0);
@@ -48,14 +50,14 @@ export default function PixelEditor() {
   // Asset değişince yükle
   /* eslint-disable react-hooks/set-state-in-effect -- harici asset'ten yerel düzenleme durumuna senkronizasyon */
   useEffect(() => {
-    if (!asset) { setData(null); loadedFor.current = null; return; }
+    if (!asset || isImageAsset) { setData(null); loadedFor.current = null; return; }
     if (loadedFor.current === asset.id) return;
     loadedFor.current = asset.id;
     const parsed = parseSpriteContent(asset.content);
     setData(parsed?.kind === 'pixel' ? parsed.data : createPixelSprite(16, 16));
     setFrame(0);
     history.current = []; future.current = [];
-  }, [asset]);
+  }, [asset, isImageAsset]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // Kaydet (debounce)
@@ -302,6 +304,18 @@ export default function PixelEditor() {
     a.download = `${asset.name}.png`;
     a.click();
   };
+
+  if (asset && isImageAsset) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center gap-3 text-text-muted" data-pixel-editor>
+        <div className="text-[12px] text-text-secondary">&quot;{asset.name}&quot; serbest çizimle yapılmış bir görsel.</div>
+        <div className="flex gap-2">
+          <button onClick={() => openStudio('paint', asset.id)} className="h-7 px-3 rounded bg-accent text-white text-[11px] cursor-pointer hover:bg-accent-hover">Serbest Çizim&apos;de aç</button>
+          <button onClick={() => openSprite(null)} className="h-7 px-3 rounded bg-surface border border-border text-[11px] text-text-secondary cursor-pointer hover:bg-surface-hover">Başka sprite seç</button>
+        </div>
+      </div>
+    );
+  }
 
   if (!asset || !data) {
     return (

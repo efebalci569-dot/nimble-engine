@@ -50,12 +50,13 @@ const FILE_ICONS: Record<string, { icon: string; color: string; ext?: string }> 
   scene: { icon: '🎬', color: '#3b82f6' },
   sound: { icon: 'SFX', color: '#22c55e' },
   audio: { icon: '♪', color: '#8a4fd1' },
+  map: { icon: 'MAP', color: '#7ccf5a' },
 };
 
 interface ContextMenu { x: number; y: number; type: 'file' | 'folder' | 'empty'; targetId?: string; }
 
 export default function FileExplorer() {
-  const { project, openScript, createAsset, deleteAsset, renameAsset, openSprite, setEditorTab, findOrCreateFolder } = useEditorStore();
+  const { project, openScript, createAsset, deleteAsset, renameAsset, openSprite, setEditorTab, findOrCreateFolder, openStudio, applyMapToScene } = useEditorStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
   const [contextMenu, setContextMenu] = useState<ContextMenu | null>(null);
@@ -105,6 +106,8 @@ export default function FileExplorer() {
       openSprite(asset.id);
     } else if (asset.type === 'sound' || asset.type === 'audio') {
       setEditorTab('sound');
+    } else if (asset.type === 'map') {
+      openStudio('map', asset.id);
     }
   };
 
@@ -274,7 +277,7 @@ export default function FileExplorer() {
                   className="w-12 h-12 rounded flex items-center justify-center text-lg font-bold border border-border/50"
                   style={{ background: iconInfo.color + '15', color: iconInfo.color }}
                 >
-                  {asset.type === 'sprite' && asset.content ? <SpriteThumb asset={asset} /> : asset.type === 'folder' ? '📁' : asset.type === 'js' ? '{ }' : asset.type === 'nimble' ? '⊡' : asset.type === 'scene' ? '🎬' : asset.type === 'sound' ? 'SFX' : asset.type === 'audio' ? '♪' : '🖼'}
+                  {asset.type === 'sprite' && asset.content ? <SpriteThumb asset={asset} /> : asset.type === 'folder' ? '📁' : asset.type === 'js' ? '{ }' : asset.type === 'nimble' ? '⊡' : asset.type === 'scene' ? '🎬' : asset.type === 'sound' ? 'SFX' : asset.type === 'audio' ? '♪' : asset.type === 'map' ? '▦' : '🖼'}
                 </div>
                 {renamingId === asset.id ? (
                   <input
@@ -363,6 +366,15 @@ export default function FileExplorer() {
           ) : (
             <>
               <MenuItem label="Yeniden Adlandır" onClick={() => { if (contextMenu.targetId) startRename(contextMenu.targetId, project.assets[contextMenu.targetId]?.name || ''); }} />
+              {contextMenu.targetId && project.assets[contextMenu.targetId]?.type === 'map' && (
+                <>
+                  <MenuItem label="Stüdyo'da düzenle" onClick={() => { openStudio('map', contextMenu.targetId!); setContextMenu(null); }} />
+                  <MenuItem label="Aktif sahneye uygula" onClick={() => { applyMapToScene(contextMenu.targetId!); setContextMenu(null); }} />
+                </>
+              )}
+              {contextMenu.targetId && project.assets[contextMenu.targetId]?.type === 'sprite' && (
+                <MenuItem label="Stüdyo'da düzenle" onClick={() => { openSprite(contextMenu.targetId!); if (!useEditorStore.getState().studioOpen) openStudio('pixel', contextMenu.targetId!); setContextMenu(null); }} />
+              )}
               <MenuItem label="Sil" danger onClick={() => { if (contextMenu.targetId) { deleteAsset(contextMenu.targetId); setSelectedId(null); } }} />
               {contextMenu.targetId && project.assets[contextMenu.targetId]?.type === 'folder' && (
                 <>
